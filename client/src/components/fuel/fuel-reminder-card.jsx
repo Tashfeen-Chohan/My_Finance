@@ -283,8 +283,7 @@ export function FuelReminderCard({
                 <path
                   d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
                   fill="none"
-                  className="stroke-secondary"
-                  strokeWidth="10"
+                  className="stroke-secondary stroke-[13] sm:stroke-[10]"
                   strokeLinecap="round"
                 />
 
@@ -292,8 +291,7 @@ export function FuelReminderCard({
                 <path
                   d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
                   fill="none"
-                  className="stroke-amber-500/25"
-                  strokeWidth="10"
+                  className="stroke-amber-500/25 stroke-[13] sm:stroke-[10]"
                   strokeLinecap="round"
                   strokeDasharray={`${reserveArcLength} ${circumference}`}
                 />
@@ -303,8 +301,7 @@ export function FuelReminderCard({
                   d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
                   fill="none"
                   stroke={isEmpty ? "#ef4444" : isReserve ? "#f59e0b" : "url(#fuelGaugeGradient)"}
-                  className={`${statusConfig.glowColor} transition-[stroke-dashoffset] duration-[1500ms] ease-out`}
-                  strokeWidth="10"
+                  className={`${statusConfig.glowColor} stroke-[13] sm:stroke-[10] transition-[stroke-dashoffset] duration-[1500ms] ease-out`}
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={fuelDashOffset}
