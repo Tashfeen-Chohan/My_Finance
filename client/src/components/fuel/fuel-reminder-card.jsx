@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,12 +28,86 @@ export function FuelReminderCard({
   onUpdateOdometer,
 }) {
   const [nowMs] = useState(() => Date.now());
+  const [hasEntered, setHasEntered] = useState(false);
+  const [animatedPercent, setAnimatedPercent] = useState(0);
+  const gaugeRef = useRef(null);
+  const animatedPercentRef = useRef(0);
+
+  const latestRefill = expenses.find((item) => !item.isLocked && item.isFullTank);
+  const activeVehicle = latestRefill
+    ? vehicles.find((v) => (v.id || v._id) === latestRefill.vehicleId) ||
+      vehicles.find((v) => v.isDefault) ||
+      vehicles[0] ||
+      null
+    : null;
+
+  const fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
+  const reserveDistance = Number(preferences?.reserveDistance) || DEFAULT_PREFERENCES.reserveDistance;
+  const refillOdometer = Number(latestRefill?.odometer || 0);
+  const vehicleOdometer = Number(activeVehicle?.currentOdometer ?? refillOdometer);
+  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
+  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
+  const kmRemaining = Math.max(0, fullTankDistance - kmDriven);
+  const fuelPercent = latestRefill
+    ? Math.max(0, Math.min(100, Math.round((kmRemaining / fullTankDistance) * 100)))
+    : 0;
+
+  const isReadyToObserve = !isLoading && Boolean(latestRefill);
+
+  useEffect(() => {
+    if (!isReadyToObserve || hasEntered) return;
+    const el = gaugeRef.current;
+    if (!el) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      const raf = requestAnimationFrame(() => setHasEntered(true));
+      return () => cancelAnimationFrame(raf);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          requestAnimationFrame(() => setHasEntered(true));
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.5 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isReadyToObserve, hasEntered]);
+
+  // Animate percentage counter smoothly in sync with the gauge sweep
+  useEffect(() => {
+    if (!hasEntered || !isReadyToObserve) return;
+    const startVal = animatedPercentRef.current;
+    const endVal = fuelPercent;
+    if (startVal === endVal) return;
+
+    const duration = 1500;
+    const startTime = performance.now();
+    let rafId;
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(startVal + (endVal - startVal) * eased);
+      animatedPercentRef.current = current;
+      setAnimatedPercent(current);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [hasEntered, isReadyToObserve, fuelPercent]);
 
   if (isLoading) {
     return <FuelReminderCardSkeleton />;
   }
-
-  const latestRefill = expenses.find((item) => !item.isLocked && item.isFullTank);
 
   if (!latestRefill) {
     return (
@@ -55,29 +129,13 @@ export function FuelReminderCard({
     );
   }
 
-  const activeVehicle =
-    vehicles.find((v) => (v.id || v._id) === latestRefill.vehicleId) ||
-    vehicles.find((v) => v.isDefault) ||
-    vehicles[0] ||
-    null;
-
   const unit = activeVehicle?.mileageUnit || "km";
-  const fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
-  const reserveDistance = Number(preferences?.reserveDistance) || DEFAULT_PREFERENCES.reserveDistance;
   const reserveTriggerDistance = Math.max(1, fullTankDistance - reserveDistance);
-
-  const refillOdometer = Number(latestRefill.odometer || 0);
-  const vehicleOdometer = Number(activeVehicle?.currentOdometer ?? refillOdometer);
-  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
 
   const expectedReserveOdometer = refillOdometer + reserveTriggerDistance;
   const expectedEmptyOdometer = refillOdometer + fullTankDistance;
 
-  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
-  const kmRemaining = Math.max(0, fullTankDistance - kmDriven);
   const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
-
-  const fuelPercent = Math.max(0, Math.min(100, Math.round((kmRemaining / fullTankDistance) * 100)));
   const reserveZonePercent = Math.max(0, Math.min(100, (reserveDistance / fullTankDistance) * 100));
 
   const isEmpty = kmRemaining <= 0;
@@ -111,18 +169,16 @@ export function FuelReminderCard({
         };
 
   // Semi-circle SVG arc math (180 degrees from left E to right F)
+  const displayPercent = hasEntered ? fuelPercent : 0;
   const radius = 84;
   const cx = 110;
   const cy = 104;
   const circumference = Math.PI * radius;
-  const fuelDashOffset = circumference * (1 - fuelPercent / 100);
+  const fuelDashOffset = circumference * (1 - displayPercent / 100);
   const reserveArcLength = circumference * (reserveZonePercent / 100);
 
-  // Needle angle: -180deg (Empty, left) to 0deg (Full, right)
-  const needleAngleDeg = -180 + (fuelPercent / 100) * 180;
-  const needleAngleRad = (needleAngleDeg * Math.PI) / 180;
-  const needleTipX = cx + (radius - 14) * Math.cos(needleAngleRad);
-  const needleTipY = cy + (radius - 14) * Math.sin(needleAngleRad);
+  // Needle rotation from 0deg (left E) to 180deg (right F)
+  const needleRotationDeg = (displayPercent / 100) * 180;
 
   return (
     <Card className="overflow-hidden">
@@ -180,7 +236,10 @@ export function FuelReminderCard({
       <CardContent className="p-4 sm:p-5 space-y-4 sm:space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Modern Semi-Circular Instrument Cluster Gauge */}
-          <div className="lg:col-span-5 relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b from-secondary/40 via-secondary/20 to-background p-4 sm:p-5 shadow-inner">
+          <div
+            ref={gaugeRef}
+            className="lg:col-span-5 relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b from-secondary/40 via-secondary/20 to-background p-4 sm:p-5 shadow-inner"
+          >
             <div className={`relative w-full ${compactOnMobile ? "max-w-[210px] sm:max-w-[260px]" : "max-w-[260px]"}`}>
               <svg viewBox="0 0 220 132" className="w-full h-auto overflow-visible" aria-label={`Fuel gauge at ${fuelPercent}%`}>
                 <defs>
@@ -244,20 +303,24 @@ export function FuelReminderCard({
                   d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
                   fill="none"
                   stroke={isEmpty ? "#ef4444" : isReserve ? "#f59e0b" : "url(#fuelGaugeGradient)"}
-                  className={`${statusConfig.glowColor} transition-all duration-700 ease-out`}
+                  className={`${statusConfig.glowColor} transition-[stroke-dashoffset] duration-[1500ms] ease-out`}
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={fuelDashOffset}
                 />
 
-                {/* Tapered Needle */}
+                {/* Tapered Needle (rotates smoothly along true arc) */}
                 <line
                   x1={cx}
                   y1={cy}
-                  x2={needleTipX}
-                  y2={needleTipY}
-                  className="stroke-foreground transition-all duration-700 ease-out"
+                  x2={cx - (radius - 14)}
+                  y2={cy}
+                  style={{
+                    transform: `rotate(${needleRotationDeg}deg)`,
+                    transformOrigin: `${cx}px ${cy}px`,
+                  }}
+                  className="stroke-foreground transition-transform duration-[1500ms] ease-out"
                   strokeWidth="3"
                   strokeLinecap="round"
                 />
@@ -280,7 +343,7 @@ export function FuelReminderCard({
               {/* Center Digital Cluster Readout */}
               <div className="text-center -mt-3 space-y-1">
                 <div className={`text-3xl font-bold tracking-tight tabular-nums ${statusConfig.textColor}`}>
-                  {fuelPercent}%
+                  {animatedPercent}%
                 </div>
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/80 px-3 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                   <span className={`h-1.5 w-1.5 rounded-full ${statusConfig.barColor}`} />
@@ -319,7 +382,7 @@ export function FuelReminderCard({
               <div className="grid grid-cols-10 gap-1.5" aria-label="Segmented fuel level bar">
                 {Array.from({ length: 10 }, (_, idx) => {
                   const segmentThreshold = (idx + 1) * 10;
-                  const isLit = fuelPercent >= segmentThreshold - 5 && fuelPercent > 0;
+                  const isLit = displayPercent >= segmentThreshold - 5 && displayPercent > 0;
                   const isReserveSegment = segmentThreshold <= Math.max(20, Math.round(reserveZonePercent));
                   const litClass = isEmpty
                     ? "bg-destructive/30"
@@ -331,7 +394,8 @@ export function FuelReminderCard({
                   return (
                     <div
                       key={idx}
-                      className={`h-3 rounded-sm transition-all duration-500 ${litClass}`}
+                      style={{ transitionDelay: `${idx * 80}ms` }}
+                      className={`h-3 rounded-sm transition-all duration-700 ease-out ${litClass}`}
                     />
                   );
                 })}
