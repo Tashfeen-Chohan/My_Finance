@@ -1,5 +1,9 @@
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IVehicle } from "../models/Vehicle";
+import { FuelExpense } from "../models/FuelExpense";
+import { MaintenanceExpense } from "../models/MaintenanceExpense";
+import { Preference } from "../models/Preference";
+import { DEFAULT_FULL_TANK_DISTANCE } from "../constants/preferences";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
 
 export const createVehicle = async (userId: string, data: Partial<IVehicle>): Promise<IVehicle> => {
@@ -79,6 +83,63 @@ export const setDefaultVehicle = async (vehicleId: string, userId: string): Prom
   return await getVehicleById(vehicleId, userId);
 };
 
+export const updateVehicleOdometer = async (
+  vehicleId: string,
+  userId: string,
+  newOdometer: number
+): Promise<IVehicle> => {
+  const vehicle = await getVehicleById(vehicleId, userId);
+
+  const [latestFuel, latestFullTank, latestMaintenance, preference] = await Promise.all([
+    FuelExpense.findOne({ userId, vehicleId, isDeleted: false })
+      .sort({ odometer: -1, date: -1 })
+      .select("odometer")
+      .lean(),
+    FuelExpense.findOne({ userId, vehicleId, isDeleted: false, isLocked: false, isFullTank: true })
+      .sort({ date: -1, odometer: -1 })
+      .select("odometer")
+      .lean(),
+    MaintenanceExpense.findOne({ userId, vehicleId, isDeleted: false })
+      .sort({ odometer: -1, date: -1 })
+      .select("odometer")
+      .lean(),
+    Preference.findOne({ userId, isDeleted: false }).select("fullTankDistance").lean(),
+  ]);
+
+  const unit = vehicle.mileageUnit || "km";
+  const minOdometer = Math.max(
+    vehicle.initialOdometer || 0,
+    latestFuel?.odometer || 0,
+    latestMaintenance?.odometer || 0
+  );
+  const fullTankDistance = Number(preference?.fullTankDistance) || DEFAULT_FULL_TANK_DISTANCE;
+  const maxReferenceOdometer = latestFullTank?.odometer ?? minOdometer;
+  const maxOdometer = maxReferenceOdometer + 2 * fullTankDistance;
+
+  if (newOdometer < minOdometer) {
+    throw BadRequestError(
+      `Odometer cannot be less than last recorded reading (${minOdometer.toLocaleString()} ${unit})`
+    );
+  }
+
+  if (newOdometer > maxOdometer) {
+    throw BadRequestError(
+      `Odometer cannot exceed 2x tank capacity above reference (${maxOdometer.toLocaleString()} ${unit})`
+    );
+  }
+
+  const updated = await vehicleRepository.update(vehicleId, {
+    currentOdometer: newOdometer,
+    updatedBy: userId as unknown as IVehicle["updatedBy"],
+  });
+
+  if (!updated) {
+    throw NotFoundError("Vehicle failed to update");
+  }
+
+  return updated;
+};
+
 export const deleteVehicle = async (vehicleId: string, userId: string): Promise<void> => {
   const vehicle = await getVehicleById(vehicleId, userId);
   await vehicleRepository.softDelete(vehicle._id.toString(), userId);
@@ -90,6 +151,7 @@ export const VehicleService = {
   getVehicleById,
   getDefaultVehicle,
   updateVehicle,
+  updateVehicleOdometer,
   setDefaultVehicle,
   deleteVehicle,
 };

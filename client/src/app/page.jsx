@@ -12,7 +12,9 @@ import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
 import { MonthlyComparisonCard } from "@/components/dashboard/monthly-comparison-card";
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { DashboardRemindersCard } from "@/components/dashboard/dashboard-reminders-card";
+import { FuelReminderCard } from "@/components/fuel/fuel-reminder-card";
 import { useVehicles, useDefaultVehicle } from "@/hooks/use-vehicles-query";
+import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 
 export default function DashboardPage() {
   const { defaultVehicleId } = useDefaultVehicle();
@@ -21,10 +23,30 @@ export default function DashboardPage() {
   const { data: monthlyComparison = [], isLoading: isMonthlyLoading } = useDashboardMonthlyComparison(defaultVehicleId);
   const { data: recentActivity = [], isLoading: isActivityLoading } = useDashboardRecentActivity(defaultVehicleId);
   const { data: upcomingServices = [], isLoading: isRemindersLoading } = useDashboardUpcomingReminders(defaultVehicleId);
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [], isLoading: isVehiclesLoading } = useVehicles();
 
   const expenses = statsData?.expenses || {};
   const vehiclesCount = statsData?.vehicles || {};
+
+  // Reuse fuel reminder + preferences already returned by /dashboard/upcoming-reminders (0 extra queries)
+  const dashboardFuel = upcomingServices?.fuel || null;
+  const gaugeExpenses = dashboardFuel
+    ? [
+        {
+          vehicleId: defaultVehicleId,
+          odometer: dashboardFuel.currentOdometer,
+          date: dashboardFuel.refillDate,
+          isFullTank: true,
+          isLocked: false,
+        },
+      ]
+    : [];
+  const gaugePreferences = dashboardFuel
+    ? {
+        fullTankDistance: dashboardFuel.fullTankDistance,
+        reserveDistance: dashboardFuel.reserveDistance,
+      }
+    : DEFAULT_PREFERENCES;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 sm:space-y-8 pb-8 sm:pb-12">
@@ -33,6 +55,15 @@ export default function DashboardPage() {
 
       {/* Summary KPI Cards */}
       <DashboardKpiCards expenses={expenses} vehicles={vehiclesCount} isLoading={isStatsLoading} />
+
+      {/* Live Fuel Gauge */}
+      <FuelReminderCard
+        expenses={gaugeExpenses}
+        vehicles={vehicles}
+        preferences={gaugePreferences}
+        isLoading={isRemindersLoading || isVehiclesLoading}
+        compactOnMobile
+      />
 
       {/* Expense Distribution Charts */}
       <DashboardCharts expenses={expenses} isLoading={isStatsLoading} />

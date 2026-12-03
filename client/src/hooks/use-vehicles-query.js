@@ -106,6 +106,32 @@ export function useUpdateVehicle() {
   });
 }
 
+export function useUpdateVehicleOdometer() {
+  const queryClient = useQueryClient();
+  const setDefaultVehicle = useVehicleStore((state) => state.setDefaultVehicle);
+  const defaultVehicleId = useVehicleStore((state) => state.defaultVehicleId);
+
+  return useMutation({
+    mutationFn: async ({ id, currentOdometer }) => {
+      const res = await apiClient.patch(`/vehicles/${id}/odometer`, {
+        currentOdometer: Number(currentOdometer),
+      });
+      if (!res.success) {
+        throw new Error(res.error || "Failed to update odometer");
+      }
+      return res.data?.data;
+    },
+    onSuccess: (updatedVehicle) => {
+      const updatedId = updatedVehicle?.id || updatedVehicle?._id;
+      if (updatedVehicle?.isDefault || updatedId === defaultVehicleId) {
+        setDefaultVehicle(updatedVehicle);
+      }
+      queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
+    },
+  });
+}
+
 export function useSetDefaultVehicle() {
   const queryClient = useQueryClient();
   const setDefaultVehicle = useVehicleStore((state) => state.setDefaultVehicle);

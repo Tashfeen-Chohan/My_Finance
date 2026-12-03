@@ -71,6 +71,7 @@ export function useUpdatePreferences() {
         setStoredPreferences(updatedData);
         queryClient.setQueryData(PREFERENCES_QUERY_KEY, updatedData);
         queryClient.invalidateQueries({ queryKey: PREFERENCES_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ["dashboard-upcoming-reminders"] });
       }
     },
   });

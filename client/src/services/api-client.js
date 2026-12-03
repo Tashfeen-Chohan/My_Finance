@@ -92,6 +92,14 @@ export function apiPut(endpoint, payload, options) {
   });
 }
 
+export function apiPatch(endpoint, payload, options) {
+  return apiRequest(endpoint, {
+    ...options,
+    method: "PATCH",
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
+  });
+}
+
 export function apiDelete(endpoint, options) {
   return apiRequest(endpoint, { ...options, method: "DELETE" });
 }
@@ -100,5 +108,6 @@ export const apiClient = {
   get: apiGet,
   post: apiPost,
   put: apiPut,
+  patch: apiPatch,
   delete: apiDelete,
 };

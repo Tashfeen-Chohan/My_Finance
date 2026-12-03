@@ -6,6 +6,7 @@ import {
   getVehicleById as getVehicleByIdService,
   getDefaultVehicle as getDefaultVehicleService,
   updateVehicle as updateVehicleService,
+  updateVehicleOdometer as updateVehicleOdometerService,
   setDefaultVehicle as setDefaultVehicleService,
   deleteVehicle as deleteVehicleService,
 } from "../services/vehicleService";
@@ -38,6 +39,16 @@ export const getVehicleById = async (req: AuthRequest, res: Response): Promise<v
 export const updateVehicle = async (req: AuthRequest, res: Response): Promise<void> => {
   if (!req.user) throw UnauthorizedError();
   const vehicle = await updateVehicleService(String(req.params.id), req.user.id, req.body);
+  res.json({ success: true, data: vehicle });
+};
+
+export const updateVehicleOdometer = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const vehicle = await updateVehicleOdometerService(
+    String(req.params.id),
+    req.user.id,
+    Number(req.body.currentOdometer)
+  );
   res.json({ success: true, data: vehicle });
 };
 

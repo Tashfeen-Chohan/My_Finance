@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { filterFuelExpenses, sortFuelExpenses } from "@/utils/fuel-utils";
-import { useVehicles } from "@/hooks/use-vehicles-query";
+import { useVehicles, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 import {
   useFuelExpenses,
   useAddFuelExpense,
@@ -21,6 +21,7 @@ import { FuelDialog } from "@/components/fuel/fuel-dialog";
 import { ViewFuelDialog } from "@/components/fuel/view-fuel-dialog";
 import { DeleteFuelDialog } from "@/components/fuel/delete-fuel-dialog";
 import { PreferencesDialog } from "@/components/fuel/preferences-dialog";
+import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
 import { useToast } from "@/components/ui/use-toast";
 
 export default function FuelPage() {
@@ -39,6 +40,7 @@ export default function FuelPage() {
   const addFuelMutation = useAddFuelExpense();
   const updateFuelMutation = useUpdateFuelExpense();
   const deleteFuelMutation = useDeleteFuelExpense();
+  const updateVehicleOdometerMutation = useUpdateVehicleOdometer();
 
   const { toast } = useToast();
 
@@ -52,6 +54,13 @@ export default function FuelPage() {
   const [expenseToDelete, setExpenseToDelete] = useState(null);
 
   const [isPrefDialogOpen, setIsPrefDialogOpen] = useState(false);
+  const [isOdometerDialogOpen, setIsOdometerDialogOpen] = useState(() => {
+    if (typeof window !== "undefined") {
+      return new URLSearchParams(window.location.search).get("action") === "odometer";
+    }
+    return false;
+  });
+  const [vehicleForOdometer, setVehicleForOdometer] = useState(null);
 
   const handleOpenViewModal = (expense) => {
     setExpenseToView(expense);
@@ -75,6 +84,15 @@ export default function FuelPage() {
 
   const handleSavePreferences = async (newPrefs) => {
     await updatePreferencesMutation.mutateAsync(newPrefs);
+  };
+
+  const handleOpenOdometerModal = (vehicle) => {
+    setVehicleForOdometer(vehicle || null);
+    setIsOdometerDialogOpen(true);
+  };
+
+  const handleSaveOdometer = async ({ id, currentOdometer }) => {
+    await updateVehicleOdometerMutation.mutateAsync({ id, currentOdometer });
   };
 
   const handleSubmitExpense = async (formData) => {
@@ -121,12 +139,14 @@ export default function FuelPage() {
       {/* KPI Stat Cards */}
       <FuelStatCards fuelExpenses={filteredExpenses} isLoading={isLoading} />
 
-      {/* Real Fuel Range & Reserve Reminder Card */}
+      {/* Real-Time Fuel Gauge & Range Card */}
       <FuelReminderCard
         expenses={fuelExpenses}
+        vehicles={vehicles}
         preferences={preferences}
         isLoading={isLoading}
         onOpenPreferences={() => setIsPrefDialogOpen(true)}
+        onUpdateOdometer={handleOpenOdometerModal}
       />
 
       {/* Monthly Expenditure Chart */}
@@ -162,6 +182,17 @@ export default function FuelPage() {
         preferences={preferences}
         onSave={handleSavePreferences}
         isLoading={updatePreferencesMutation.isPending}
+      />
+
+      <UpdateOdometerDialog
+        open={isOdometerDialogOpen}
+        onOpenChange={setIsOdometerDialogOpen}
+        vehicles={vehicles}
+        initialVehicle={vehicleForOdometer}
+        fuelExpenses={fuelExpenses}
+        preferences={preferences}
+        onSave={handleSaveOdometer}
+        isLoading={updateVehicleOdometerMutation.isPending}
       />
 
       <ViewFuelDialog

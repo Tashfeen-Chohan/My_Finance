@@ -36,6 +36,15 @@ export const updateVehicleSchema = z.object({
   }),
 });
 
+export const updateOdometerSchema = z.object({
+  params: z.object({
+    id: z.string().min(1, "Vehicle ID parameter is required"),
+  }),
+  body: z.object({
+    currentOdometer: z.number().min(0, "Current odometer cannot be negative"),
+  }),
+});
+
 export const vehicleIdParamSchema = z.object({
   params: z.object({
     id: z.string().min(1, "Vehicle ID parameter is required"),
