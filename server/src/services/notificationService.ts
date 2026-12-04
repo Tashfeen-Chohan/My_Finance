@@ -143,18 +143,19 @@ export async function buildOdometerReminderPayload(userId: string) {
   const isEmpty = latestFullTank ? kmRemaining <= 0 : false;
   const isReserve = latestFullTank ? !isEmpty && kmRemaining <= reserveDistance : false;
 
-  let title = `⛽ ${vehicle.name} • ${fuelPercent}% Fuel`;
-  let body = `~${kmRemaining.toLocaleString()} ${unit} left • Odo: ${liveOdo.toLocaleString()} ${unit}. Reply to update odometer!`;
+  const filledBlocks = Math.round((fuelPercent / 100) * 10);
+  const fillBlock = isEmpty ? "🟥" : isReserve ? "🟧" : "🟩";
+  const fuelBar = `${fillBlock.repeat(filledBlocks)}${"⬜".repeat(10 - filledBlocks)}`;
+
+  const title = `${vehicle.name} • ${liveOdo.toLocaleString()} ${unit}`;
+  let body = `${fuelBar} ${fuelPercent}% (~${kmRemaining.toLocaleString()} ${unit} left)\nReply to update odometer`;
 
   if (!latestFullTank) {
-    title = `🚗 ${vehicle.name} • Odometer Check-In`;
-    body = `Current odometer: ${liveOdo.toLocaleString()} ${unit}. Reply with your latest reading!`;
+    body = `Odometer Check-In\nReply to update odometer`;
   } else if (isEmpty) {
-    title = `🚨 ${vehicle.name} • Empty / Refill Now!`;
-    body = `Range passed (${liveOdo.toLocaleString()} ${unit}). Reply with odometer or tap to log refill.`;
+    body = `${fuelBar} 0% (Refill needed)\nReply to update odometer`;
   } else if (isReserve) {
-    title = `⚠️ ${vehicle.name} • Reserve (${fuelPercent}%)`;
-    body = `Only ~${kmRemaining.toLocaleString()} ${unit} left! Current odo: ${liveOdo.toLocaleString()} ${unit}. Reply to update.`;
+    body = `${fuelBar} ${fuelPercent}% Reserve (~${kmRemaining.toLocaleString()} ${unit} left)\nReply to update odometer`;
   }
 
   return {

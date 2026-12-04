@@ -97,8 +97,16 @@ export function useUpdateVehicle() {
     },
     onSuccess: (updatedVehicle) => {
       const updatedId = updatedVehicle?.id || updatedVehicle?._id;
-      if (updatedVehicle?.isDefault || updatedId === defaultVehicleId) {
-        setDefaultVehicle(updatedVehicle);
+      if (updatedVehicle) {
+        queryClient.setQueryData(VEHICLES_QUERY_KEY, (oldList) =>
+          Array.isArray(oldList)
+            ? oldList.map((v) => ((v.id || v._id) === updatedId ? { ...v, ...updatedVehicle } : v))
+            : oldList
+        );
+        if (updatedVehicle.isDefault || updatedId === defaultVehicleId) {
+          setDefaultVehicle(updatedVehicle);
+          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, updatedVehicle);
+        }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
@@ -123,8 +131,16 @@ export function useUpdateVehicleOdometer() {
     },
     onSuccess: (updatedVehicle) => {
       const updatedId = updatedVehicle?.id || updatedVehicle?._id;
-      if (updatedVehicle?.isDefault || updatedId === defaultVehicleId) {
-        setDefaultVehicle(updatedVehicle);
+      if (updatedVehicle) {
+        queryClient.setQueryData(VEHICLES_QUERY_KEY, (oldList) =>
+          Array.isArray(oldList)
+            ? oldList.map((v) => ((v.id || v._id) === updatedId ? { ...v, ...updatedVehicle } : v))
+            : oldList
+        );
+        if (updatedVehicle.isDefault || updatedId === defaultVehicleId) {
+          setDefaultVehicle(updatedVehicle);
+          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, updatedVehicle);
+        }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });

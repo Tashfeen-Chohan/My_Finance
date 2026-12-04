@@ -59,7 +59,8 @@ export function QueryProvider({ children }) {
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
+    const id = requestAnimationFrame(() => setIsMounted(true));
+    return () => cancelAnimationFrame(id);
   }, []);
 
   return (
@@ -72,6 +73,13 @@ export function QueryProvider({ children }) {
         dehydrateOptions: {
           shouldDehydrateQuery: (query) => query.state.status === "success",
         },
+      }}
+      onSuccess={() => {
+        const navEntry =
+          typeof performance !== "undefined" ? performance.getEntriesByType?.("navigation")?.[0] : null;
+        if (navEntry?.type === "reload") {
+          queryClient.invalidateQueries();
+        }
       }}
     >
       {children}

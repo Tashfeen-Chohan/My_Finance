@@ -170,13 +170,26 @@ async function handleOdometerReply(rawReply, data, fallbackUrl) {
 
     const unit = data.unit || "km";
     const fullTank = Number(data.fullTankDistance || 400);
+    const reserveDist = Number(data.reserveDistance || 90);
     const delta = Math.max(0, parsedOdo - Number(data.currentOdometer || parsedOdo));
     const newRemaining = Math.max(0, Number(data.kmRemaining || 0) - delta);
     const newPercent = Math.max(0, Math.min(100, Math.round((newRemaining / fullTank) * 100)));
+    const filledBlocks = Math.round((newPercent / 100) * 10);
+    const fillBlock = newRemaining <= 0 ? "🟥" : newRemaining <= reserveDist ? "🟧" : "🟩";
+    const fuelBar = `${fillBlock.repeat(filledBlocks)}${"⬜".repeat(10 - filledBlocks)}`;
+
+    const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    openClients.forEach((client) =>
+      client.postMessage({
+        type: "ODOMETER_UPDATED",
+        vehicleId: data.vehicleId,
+        currentOdometer: parsedOdo,
+      })
+    );
 
     return showOdometerResult(
-      `✅ ${data.vehicleName || "Vehicle"} • ${parsedOdo.toLocaleString()} ${unit}`,
-      `Fuel Gauge updated: ${newPercent}% (~${newRemaining.toLocaleString()} ${unit} left).`,
+      `${data.vehicleName || "Vehicle"} • ${parsedOdo.toLocaleString()} ${unit} (Updated)`,
+      `${fuelBar} ${newPercent}% (~${newRemaining.toLocaleString()} ${unit} left)`,
       "/fuel"
     );
   } catch {
