@@ -1,6 +1,56 @@
 import { Request, Response, NextFunction } from "express";
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
+import { User } from "../models/User";
 import { logger } from "../utils/logger";
+
+export function hashWidgetToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
+export const authenticateJwtOrWidgetToken = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const headerWidgetToken = req.headers["x-widget-token"];
+  const bearerToken = req.headers.authorization?.startsWith("Bearer ")
+    ? req.headers.authorization.split(" ")[1]
+    : undefined;
+
+  const rawWidgetToken =
+    typeof headerWidgetToken === "string" && headerWidgetToken.trim()
+      ? headerWidgetToken.trim()
+      : bearerToken?.startsWith("rlw_")
+        ? bearerToken
+        : undefined;
+
+  if (!rawWidgetToken) {
+    authenticateJwt(req, res, next);
+    return;
+  }
+
+  try {
+    const tokenHash = hashWidgetToken(rawWidgetToken);
+    const user = await User.findOne({ widgetTokenHash: tokenHash, isDeleted: false }).lean();
+    if (!user) {
+      res.status(401).json({ success: false, error: "Invalid or revoked widget token" });
+      return;
+    }
+
+    req.user = {
+      id: user._id.toString(),
+      googleId: user.googleId,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+    };
+    next();
+  } catch (error) {
+    logger.warn(`[Auth] Widget token check failed: ${(error as Error)?.message || error}`);
+    res.status(500).json({ success: false, error: "Widget authentication failed" });
+  }
+};
 
 export interface AuthenticatedUser {
   id: string;

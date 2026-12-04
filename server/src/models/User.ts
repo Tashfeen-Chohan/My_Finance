@@ -6,6 +6,8 @@ export interface IUser extends Document {
   email: string;
   name: string;
   avatarUrl?: string;
+  widgetTokenHash?: string | null;
+  widgetTokenCreatedAt?: Date | null;
   preferences: {
     currency: string;
     distanceUnit: "km" | "miles";
@@ -49,6 +51,16 @@ const UserSchema: Schema = new Schema(
     avatarUrl: {
       type: String,
       trim: true,
+    },
+    widgetTokenHash: {
+      type: String,
+      select: false,
+      index: true,
+      default: null,
+    },
+    widgetTokenCreatedAt: {
+      type: Date,
+      default: null,
     },
     preferences: {
       currency: {

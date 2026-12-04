@@ -143,9 +143,9 @@ export async function buildOdometerReminderPayload(userId: string) {
   const isEmpty = latestFullTank ? kmRemaining <= 0 : false;
   const isReserve = latestFullTank ? !isEmpty && kmRemaining <= reserveDistance : false;
 
-  const filledBlocks = Math.round((fuelPercent / 100) * 10);
-  const fillBlock = isEmpty ? "🟥" : isReserve ? "🟧" : "🟩";
-  const fuelBar = `${fillBlock.repeat(filledBlocks)}${"⬜".repeat(10 - filledBlocks)}`;
+  const filledBlocks =
+    fuelPercent > 0 ? Math.max(1, Math.round((fuelPercent / 100) * 10)) : 0;
+  const fuelBar = `${"▮".repeat(filledBlocks)}${"▯".repeat(10 - filledBlocks)}`;
 
   const title = `${vehicle.name} • ${liveOdo.toLocaleString()} ${unit}`;
   let body = `${fuelBar} ${fuelPercent}% (~${kmRemaining.toLocaleString()} ${unit} left)\nReply to update odometer`;

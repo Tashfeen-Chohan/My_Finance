@@ -7,6 +7,7 @@ import {
   getDefaultVehicle as getDefaultVehicleService,
   updateVehicle as updateVehicleService,
   updateVehicleOdometer as updateVehicleOdometerService,
+  getVehicleFuelGauge as getVehicleFuelGaugeService,
   setDefaultVehicle as setDefaultVehicleService,
   deleteVehicle as deleteVehicleService,
 } from "../services/vehicleService";
@@ -40,6 +41,18 @@ export const updateVehicle = async (req: AuthRequest, res: Response): Promise<vo
   if (!req.user) throw UnauthorizedError();
   const vehicle = await updateVehicleService(String(req.params.id), req.user.id, req.body);
   res.json({ success: true, data: vehicle });
+};
+
+export const getDefaultFuelGauge = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const gauge = await getVehicleFuelGaugeService("default", req.user.id);
+  res.json({ success: true, data: gauge });
+};
+
+export const getFuelGaugeById = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const gauge = await getVehicleFuelGaugeService(String(req.params.id), req.user.id);
+  res.json({ success: true, data: gauge });
 };
 
 export const updateVehicleOdometer = async (req: AuthRequest, res: Response): Promise<void> => {

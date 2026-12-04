@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">RideLedger Gauge</string>
+    <string name="widget_minimal_label">Fuel Gauge • Minimal</string>
+    <string name="widget_compact_label">Fuel Gauge • Compact</string>
+    <string name="widget_detailed_label">Fuel Gauge • Detailed</string>
+    <string name="widget_minimal_desc">Minimal live fuel percentage and quick odometer update.</string>
+    <string name="widget_compact_desc">Compact live fuel gauge with segmented bar and odometer actions.</string>
+    <string name="widget_detailed_desc">Complete fuel gauge with reserve, empty targets, and live odometer controls.</string>
+</resources>

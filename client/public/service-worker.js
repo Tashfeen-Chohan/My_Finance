@@ -115,7 +115,7 @@ function getSwAuthContext() {
 function showOdometerResult(title, body, url) {
   return self.registration.showNotification(title, {
     body,
-    icon: "/icons/icon-192x192.png",
+    badge: "/icons/icon-72x72.png",
     tag: "odometer-update-result",
     data: { url },
   });
@@ -170,13 +170,12 @@ async function handleOdometerReply(rawReply, data, fallbackUrl) {
 
     const unit = data.unit || "km";
     const fullTank = Number(data.fullTankDistance || 400);
-    const reserveDist = Number(data.reserveDistance || 90);
     const delta = Math.max(0, parsedOdo - Number(data.currentOdometer || parsedOdo));
     const newRemaining = Math.max(0, Number(data.kmRemaining || 0) - delta);
     const newPercent = Math.max(0, Math.min(100, Math.round((newRemaining / fullTank) * 100)));
-    const filledBlocks = Math.round((newPercent / 100) * 10);
-    const fillBlock = newRemaining <= 0 ? "🟥" : newRemaining <= reserveDist ? "🟧" : "🟩";
-    const fuelBar = `${fillBlock.repeat(filledBlocks)}${"⬜".repeat(10 - filledBlocks)}`;
+    const filledBlocks =
+      newPercent > 0 ? Math.max(1, Math.round((newPercent / 100) * 10)) : 0;
+    const fuelBar = `${"▮".repeat(filledBlocks)}${"▯".repeat(10 - filledBlocks)}`;
 
     const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     openClients.forEach((client) =>
@@ -224,7 +223,6 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || "RideLedger • Odometer Check-In", {
       body: payload.body || "Tap to update your current odometer reading.",
-      icon: "/icons/icon-192x192.png",
       badge: "/icons/icon-72x72.png",
       tag: payload.tag || "odometer-reminder",
       renotify: true,

@@ -4,12 +4,14 @@ import {
   getVehicles,
   getDefaultVehicle,
   getVehicleById,
+  getDefaultFuelGauge,
+  getFuelGaugeById,
   updateVehicle,
   updateVehicleOdometer,
   setDefaultVehicle,
   deleteVehicle,
 } from "../controllers/vehicleController";
-import { authenticateJwt } from "../middleware/authMiddleware";
+import { authenticateJwt, authenticateJwtOrWidgetToken } from "../middleware/authMiddleware";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { validateRequest } from "../middleware/validateRequest";
 import {
@@ -21,14 +23,29 @@ import {
 
 const router = Router();
 
+// Endpoints accessible by both web JWT and Android Widget Token
+router.get("/", authenticateJwtOrWidgetToken, asyncHandler(getVehicles));
+router.get("/default/fuel-gauge", authenticateJwtOrWidgetToken, asyncHandler(getDefaultFuelGauge));
+router.get(
+  "/:id/fuel-gauge",
+  authenticateJwtOrWidgetToken,
+  validateRequest(vehicleIdParamSchema),
+  asyncHandler(getFuelGaugeById)
+);
+router.patch(
+  "/:id/odometer",
+  authenticateJwtOrWidgetToken,
+  validateRequest(updateOdometerSchema),
+  asyncHandler(updateVehicleOdometer)
+);
+
+// Standard JWT-only vehicle management endpoints
 router.use(authenticateJwt);
 
 router.post("/", validateRequest(createVehicleSchema), asyncHandler(createVehicle));
-router.get("/", asyncHandler(getVehicles));
 router.get("/default", asyncHandler(getDefaultVehicle));
 router.get("/:id", validateRequest(vehicleIdParamSchema), asyncHandler(getVehicleById));
 router.put("/:id", validateRequest(updateVehicleSchema), asyncHandler(updateVehicle));
-router.patch("/:id/odometer", validateRequest(updateOdometerSchema), asyncHandler(updateVehicleOdometer));
 router.patch("/:id/default", validateRequest(vehicleIdParamSchema), asyncHandler(setDefaultVehicle));
 router.delete("/:id", validateRequest(vehicleIdParamSchema), asyncHandler(deleteVehicle));
 

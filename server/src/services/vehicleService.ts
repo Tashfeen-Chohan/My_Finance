@@ -3,7 +3,7 @@ import { IVehicle } from "../models/Vehicle";
 import { FuelExpense } from "../models/FuelExpense";
 import { MaintenanceExpense } from "../models/MaintenanceExpense";
 import { Preference } from "../models/Preference";
-import { DEFAULT_FULL_TANK_DISTANCE } from "../constants/preferences";
+import { DEFAULT_FULL_TANK_DISTANCE, DEFAULT_RESERVE_DISTANCE } from "../constants/preferences";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
 
 export const createVehicle = async (userId: string, data: Partial<IVehicle>): Promise<IVehicle> => {
@@ -83,12 +83,8 @@ export const setDefaultVehicle = async (vehicleId: string, userId: string): Prom
   return await getVehicleById(vehicleId, userId);
 };
 
-export const updateVehicleOdometer = async (
-  vehicleId: string,
-  userId: string,
-  newOdometer: number
-): Promise<IVehicle> => {
-  const vehicle = await getVehicleById(vehicleId, userId);
+async function getVehicleOdometerContext(vehicle: IVehicle, userId: string) {
+  const vehicleId = vehicle._id.toString();
 
   const [latestFuel, latestFullTank, latestMaintenance, preference] = await Promise.all([
     FuelExpense.findOne({ userId, vehicleId, isDeleted: false })
@@ -97,13 +93,15 @@ export const updateVehicleOdometer = async (
       .lean(),
     FuelExpense.findOne({ userId, vehicleId, isDeleted: false, isLocked: false, isFullTank: true })
       .sort({ date: -1, odometer: -1 })
-      .select("odometer")
+      .select("odometer date stationName")
       .lean(),
     MaintenanceExpense.findOne({ userId, vehicleId, isDeleted: false })
       .sort({ odometer: -1, date: -1 })
       .select("odometer")
       .lean(),
-    Preference.findOne({ userId, isDeleted: false }).select("fullTankDistance").lean(),
+    Preference.findOne({ userId, isDeleted: false })
+      .select("fullTankDistance reserveDistance")
+      .lean(),
   ]);
 
   const unit = vehicle.mileageUnit || "km";
@@ -113,8 +111,105 @@ export const updateVehicleOdometer = async (
     latestMaintenance?.odometer || 0
   );
   const fullTankDistance = Number(preference?.fullTankDistance) || DEFAULT_FULL_TANK_DISTANCE;
+  const reserveDistance = Number(preference?.reserveDistance) ?? DEFAULT_RESERVE_DISTANCE;
   const maxReferenceOdometer = latestFullTank?.odometer ?? minOdometer;
   const maxOdometer = maxReferenceOdometer + 2 * fullTankDistance;
+
+  return {
+    unit,
+    minOdometer,
+    maxOdometer,
+    fullTankDistance,
+    reserveDistance,
+    latestFullTank,
+  };
+}
+
+export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: string) => {
+  const vehicle =
+    vehicleIdOrDefault === "default"
+      ? await getDefaultVehicle(userId)
+      : await getVehicleById(vehicleIdOrDefault, userId);
+
+  if (!vehicle) {
+    throw NotFoundError("No vehicle found");
+  }
+
+  const ctx = await getVehicleOdometerContext(vehicle, userId);
+  const vehicleOdometer = Number(vehicle.currentOdometer || 0);
+
+  if (!ctx.latestFullTank) {
+    return {
+      vehicleId: vehicle._id.toString(),
+      vehicleName: vehicle.name,
+      unit: ctx.unit,
+      hasFullTankRefill: false,
+      currentOdometer: vehicleOdometer,
+      minOdometer: ctx.minOdometer,
+      maxOdometer: ctx.maxOdometer,
+      refillOdometer: vehicleOdometer,
+      refillDate: null,
+      stationName: null,
+      fullTankDistance: ctx.fullTankDistance,
+      reserveDistance: ctx.reserveDistance,
+      kmDriven: 0,
+      kmToReserve: 0,
+      kmRemaining: 0,
+      fuelPercent: 0,
+      expectedReserveOdometer: vehicleOdometer,
+      expectedEmptyOdometer: vehicleOdometer,
+      status: "no_refill" as const,
+      statusLabel: "No Full Tank Refill",
+    };
+  }
+
+  const refillOdometer = Number(ctx.latestFullTank.odometer || 0);
+  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
+  const reserveTriggerDistance = Math.max(1, ctx.fullTankDistance - ctx.reserveDistance);
+  const expectedReserveOdometer = refillOdometer + reserveTriggerDistance;
+  const expectedEmptyOdometer = refillOdometer + ctx.fullTankDistance;
+
+  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
+  const kmRemaining = Math.max(0, ctx.fullTankDistance - kmDriven);
+  const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
+  const fuelPercent = Math.max(0, Math.min(100, Math.round((kmRemaining / ctx.fullTankDistance) * 100)));
+
+  const isEmpty = kmRemaining <= 0;
+  const isReserve = !isEmpty && kmRemaining <= ctx.reserveDistance;
+  const status = isEmpty ? ("empty" as const) : isReserve ? ("reserve" as const) : ("healthy" as const);
+  const statusLabel = isEmpty ? "Empty / Refill Now" : isReserve ? "Reserve Zone" : "Healthy Range";
+
+  return {
+    vehicleId: vehicle._id.toString(),
+    vehicleName: vehicle.name,
+    unit: ctx.unit,
+    hasFullTankRefill: true,
+    currentOdometer: liveOdometer,
+    minOdometer: ctx.minOdometer,
+    maxOdometer: ctx.maxOdometer,
+    refillOdometer,
+    refillDate: ctx.latestFullTank.date || null,
+    stationName: ctx.latestFullTank.stationName || null,
+    fullTankDistance: ctx.fullTankDistance,
+    reserveDistance: ctx.reserveDistance,
+    kmDriven,
+    kmToReserve,
+    kmRemaining,
+    fuelPercent,
+    expectedReserveOdometer,
+    expectedEmptyOdometer,
+    status,
+    statusLabel,
+  };
+};
+
+export const updateVehicleOdometer = async (
+  vehicleId: string,
+  userId: string,
+  newOdometer: number
+): Promise<IVehicle> => {
+  const vehicle = await getVehicleById(vehicleId, userId);
+  const { unit, minOdometer, maxOdometer } = await getVehicleOdometerContext(vehicle, userId);
 
   if (newOdometer < minOdometer) {
     throw BadRequestError(
@@ -152,6 +247,7 @@ export const VehicleService = {
   getDefaultVehicle,
   updateVehicle,
   updateVehicleOdometer,
+  getVehicleFuelGauge,
   setDefaultVehicle,
   deleteVehicle,
 };

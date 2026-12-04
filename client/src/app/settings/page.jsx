@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { WidgetTokenCard } from "@/components/settings/widget-token-card";
 import { useToast } from "@/components/ui/use-toast";
 import {
   Sun,
@@ -323,7 +324,10 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* 5. About Section */}
+      {/* 5. Android Widget Token */}
+      <WidgetTokenCard />
+
+      {/* 6. About Section */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold">About</CardTitle>
