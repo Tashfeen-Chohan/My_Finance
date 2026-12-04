@@ -178,4 +178,42 @@ object FuelGaugeBitmapRenderer {
 
         return bitmap
     }
+
+    fun renderLedBar(data: FuelGaugeData): Bitmap {
+        val width = 640
+        val height = 28
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val segments = 10
+        val gap = 10f
+        val segWidth = (width - gap * (segments - 1)) / segments
+        val radius = 7f
+
+        val reserveRatio = (data.reserveDistance.toFloat() / data.fullTankDistance.coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val reserveSegments = (reserveRatio * segments).toInt().coerceAtLeast(2)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+
+        for (idx in 0 until segments) {
+            val threshold = (idx + 1) * 10
+            val isLit = data.fuelPercent >= threshold - 5 && data.fuelPercent > 0
+            val isReserveSeg = (idx + 1) <= reserveSegments
+
+            paint.color = when {
+                data.status == "empty" || data.status == "no_refill" -> Color.argb(90, 239, 68, 68)
+                isLit && isReserveSeg -> Color.parseColor("#F59E0B")
+                isLit -> Color.parseColor("#14B8A6")
+                else -> Color.parseColor("#262D3D")
+            }
+
+            val left = idx * (segWidth + gap)
+            val rect = RectF(left, 0f, left + segWidth, height.toFloat())
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+
+        return bitmap
+    }
 }

@@ -10,6 +10,7 @@ object WidgetPrefs {
     private const val KEY_CACHED_GAUGE = "cached_gauge_json"
     private const val KEY_LAST_UPDATED_MS = "last_updated_ms"
     private const val KEY_LAST_ERROR = "last_error"
+    private const val KEY_IS_REFRESHING = "is_refreshing"
 
     const val DEFAULT_API_URL = "https://my-finance-api-three.vercel.app/api"
     const val DEFAULT_WEB_APP_URL = "https://my-finance-vault.vercel.app/fuel"
@@ -61,5 +62,12 @@ object WidgetPrefs {
             if (message.isNullOrBlank()) remove(KEY_LAST_ERROR)
             else putString(KEY_LAST_ERROR, message)
         }.apply()
+    }
+
+    fun isRefreshing(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_IS_REFRESHING, false)
+
+    fun setRefreshing(context: Context, refreshing: Boolean) {
+        prefs(context).edit().putBoolean(KEY_IS_REFRESHING, refreshing).apply()
     }
 }

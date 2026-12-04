@@ -115,7 +115,7 @@ function getSwAuthContext() {
 function showOdometerResult(title, body, url) {
   return self.registration.showNotification(title, {
     body,
-    icon: "/icons/notif-fuel.png",
+    icon: "/icons/icon-192x192.png",
     badge: "/icons/icon-72x72.png",
     tag: "odometer-update-result",
     data: { url },
@@ -226,7 +226,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || "RideLedger • Odometer Check-In", {
       body: payload.body || "Tap to update your current odometer reading.",
-      icon: "/icons/notif-fuel.png",
+      icon: "/icons/icon-192x192.png",
       badge: "/icons/icon-72x72.png",
       tag: payload.tag || "odometer-reminder",
       renotify: true,

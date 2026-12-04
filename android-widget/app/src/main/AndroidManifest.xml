@@ -30,46 +30,7 @@
             android:theme="@style/Theme.RideLedgerDialog"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
-        <!-- Minimal 2x1 Fuel Gauge Widget -->
-        <receiver
-            android:name=".widget.MinimalFuelWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_minimal_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_minimal_info" />
-        </receiver>
-
-        <!-- Compact 4x2 Fuel Gauge Widget -->
-        <receiver
-            android:name=".widget.CompactFuelWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_compact_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_compact_info" />
-        </receiver>
-
-        <!-- Detailed 4x3 Full Fuel Gauge Widget -->
-        <receiver
-            android:name=".widget.DetailedFuelWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_detailed_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_detailed_info" />
-        </receiver>
-
-        <!-- Full-Height 4x5 Dashboard Fuel Gauge Widget -->
+        <!-- Full-Height Fuel Gauge Widget -->
         <receiver
             android:name=".widget.FullScreenFuelWidgetReceiver"
             android:exported="true"

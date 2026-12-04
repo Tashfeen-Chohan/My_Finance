@@ -91,7 +91,7 @@ private fun SetupScreen() {
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Paste your Widget Token from RideLedger Settings → Android Home Screen Widget, then add any of the 3 widgets (Minimal, Compact, Detailed) to your home screen.",
+            text = "Paste your Widget Token from RideLedger Settings → Android Home Screen Widget, then add the RideLedger • Fuel Gauge widget to your home screen.",
             color = Color(0xFF94A3B8),
             fontSize = 13.sp,
         )

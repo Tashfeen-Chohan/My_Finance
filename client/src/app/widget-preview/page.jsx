@@ -6,7 +6,6 @@ import { useFuelExpenses } from "@/hooks/use-fuel-query";
 import { usePreferences } from "@/hooks/use-preferences-query";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
-import { Button } from "@/components/ui/button";
 
 function formatNumber(n) {
   return Number(n || 0).toLocaleString("en-US");
@@ -22,7 +21,7 @@ function formatRefillAge(dateValue) {
   return `${days}d ago`;
 }
 
-// 1:1 mirror of FuelGaugeBitmapRenderer.kt (480x310 Canvas)
+// 1:1 mirror of FuelGaugeBitmapRenderer.render(data) (480x310 Canvas)
 function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }) {
   const canvasRef = useRef(null);
 
@@ -165,36 +164,63 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
   return <canvas ref={canvasRef} width={480} height={310} className={className} />;
 }
 
-function SegmentedLedBar({ data }) {
-  const reserveRatio = Math.max(0, Math.min(1, data.reserveDistance / Math.max(1, data.fullTankDistance)));
-  const reserveSegments = Math.max(2, Math.floor(reserveRatio * 10));
+// 1:1 mirror of FuelGaugeBitmapRenderer.renderLedBar(data) (640x28 Canvas)
+function AndroidLedBarCanvas({ data }) {
+  const canvasRef = useRef(null);
 
-  return (
-    <div className="grid grid-cols-10 gap-1 w-full">
-      {Array.from({ length: 10 }, (_, idx) => {
-        const threshold = (idx + 1) * 10;
-        const isLit = data.fuelPercent >= threshold - 5 && data.fuelPercent > 0;
-        const isReserveSeg = idx + 1 <= reserveSegments;
-        let bg = "#262D3D";
-        if (data.status === "empty") bg = "rgba(239, 68, 68, 0.35)";
-        else if (isLit && isReserveSeg) bg = "#F59E0B";
-        else if (isLit) bg = "#14B8A6";
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !data) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-        return <div key={idx} className="h-[10px] rounded-[3px]" style={{ backgroundColor: bg }} />;
-      })}
-    </div>
-  );
+    const width = 640;
+    const height = 28;
+    ctx.clearRect(0, 0, width, height);
+
+    const segments = 10;
+    const gap = 10;
+    const segWidth = (width - gap * (segments - 1)) / segments;
+    const radius = 7;
+
+    const reserveRatio = Math.max(0, Math.min(1, data.reserveDistance / Math.max(1, data.fullTankDistance)));
+    const reserveSegments = Math.max(2, Math.floor(reserveRatio * segments));
+
+    for (let idx = 0; idx < segments; idx++) {
+      const threshold = (idx + 1) * 10;
+      const isLit = data.fuelPercent >= threshold - 5 && data.fuelPercent > 0;
+      const isReserveSeg = idx + 1 <= reserveSegments;
+
+      if (data.status === "empty" || data.status === "no_refill") {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+      } else if (isLit && isReserveSeg) {
+        ctx.fillStyle = "#F59E0B";
+      } else if (isLit) {
+        ctx.fillStyle = "#14B8A6";
+      } else {
+        ctx.fillStyle = "#262D3D";
+      }
+
+      const left = idx * (segWidth + gap);
+      ctx.beginPath();
+      ctx.roundRect(left, 0, segWidth, height, radius);
+      ctx.fill();
+    }
+  }, [data]);
+
+  return <canvas ref={canvasRef} width={640} height={28} className="w-full h-[12px]" />;
 }
 
-function ActionChip({ label, primary = false, onClick }) {
+function ActionChip({ label, primary = false, disabled = false, activeText = false, onClick }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      className="rounded-[10px] px-[10px] py-[6px] text-[11px] font-medium leading-none cursor-pointer transition-opacity hover:opacity-85"
+      className="rounded-[10px] px-[12px] py-[7px] text-[11px] font-medium leading-none cursor-pointer transition-opacity hover:opacity-85 disabled:cursor-default"
       style={{
         backgroundColor: primary ? "#14B8A6" : "#1E2430",
-        color: primary ? "#0B0D11" : "#94A3B8",
+        color: primary ? "#0B0D11" : activeText ? "#14B8A6" : "#94A3B8",
       }}
     >
       {label}
@@ -203,25 +229,12 @@ function ActionChip({ label, primary = false, onClick }) {
 }
 
 export default function WidgetPreviewPage() {
-  const { data: vehicles = [], refetch: refetchVehicles } = useVehicles();
+  const { data: vehicles = [], refetch: refetchVehicles, isFetching } = useVehicles();
   const { data: fuelExpenses = [] } = useFuelExpenses(null);
   const { data: preferences = DEFAULT_PREFERENCES } = usePreferences();
   const updateVehicleOdometer = useUpdateVehicleOdometer();
 
-  const [selectedTab, setSelectedTab] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.localStorage.getItem("widget_preview_tab") || "fullscreen";
-    }
-    return "fullscreen";
-  });
   const [isOdometerOpen, setIsOdometerOpen] = useState(false);
-
-  const handleSelectTab = (tabId) => {
-    setSelectedTab(tabId);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("widget_preview_tab", tabId);
-    }
-  };
 
   const latestRefill = fuelExpenses.find((item) => !item.isLocked && item.isFullTank);
   const activeVehicle =
@@ -298,286 +311,120 @@ export default function WidgetPreviewPage() {
   if (age) refillMetaParts.push(age);
   const refillHeaderMeta = refillMetaParts.join(" • ");
 
-  const handleQuickAdd = async (delta) => {
-    if (!data.vehicleId) return;
-    await updateVehicleOdometer.mutateAsync({
-      id: data.vehicleId,
-      currentOdometer: liveOdometer + delta,
-    });
-  };
-
-  const tabs = [
-    { id: "fullscreen", label: "Full Screen (4×5)" },
-    { id: "detailed", label: "Detailed (4×3)" },
-    { id: "compact", label: "Compact (4×2)" },
-    { id: "minimal", label: "Minimal (2×1)" },
-  ];
-
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-12">
       <div className="space-y-1">
-        <h1 className="text-xl font-bold">Android Widget Preview (Temporary)</h1>
+        <h1 className="text-xl font-bold">Android Widget Preview (v1.2.0)</h1>
         <p className="text-xs text-muted-foreground">
-          Pixel-matched simulation of your 4 Jetpack Glance widgets using live vehicle &amp; fuel data.
+          1:1 simulation of the Full-Height RideLedger • Fuel Gauge widget using live vehicle &amp; fuel data.
         </p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((tab) => (
-          <Button
-            key={tab.id}
-            size="sm"
-            variant={selectedTab === tab.id ? "default" : "outline"}
-            onClick={() => handleSelectTab(tab.id)}
-            className="text-xs"
-          >
-            {tab.label}
-          </Button>
-        ))}
       </div>
 
       {/* Simulated Android Phone Home Screen Frame */}
       <div className="mx-auto w-[360px] rounded-[34px] border-4 border-zinc-800 bg-gradient-to-b from-slate-900 via-zinc-950 to-black p-4 shadow-2xl">
         <div className="mx-auto mb-4 h-1.5 w-16 rounded-full bg-zinc-700" />
 
-        {/* 1. MINIMAL (2x1) */}
-        {selectedTab === "minimal" && (
-          <div
-            className="w-[180px] h-[76px] rounded-[18px] px-[14px] py-[10px] flex items-center"
-            style={{ backgroundColor: "#0B0D11" }}
-          >
+        <div
+          className="w-full min-h-[540px] rounded-[22px] p-[16px] flex flex-col gap-[12px]"
+          style={{ backgroundColor: "#0B0D11" }}
+        >
+          {/* Header */}
+          <div className="flex items-center gap-2">
             <div className="flex-1 min-w-0">
-              <div className="text-[24px] font-bold leading-tight tabular-nums" style={{ color: accent }}>
-                {data.fuelPercent}%
+              <div className="text-[15px] font-bold truncate" style={{ color: "#F8FAFC" }}>
+                {data.vehicleName} • Live Gauge
               </div>
-              <div className="text-[11px]" style={{ color: "#94A3B8" }}>
-                {formatNumber(data.kmRemaining)} {unit} left
-              </div>
-            </div>
-            <ActionChip label="↻" onClick={() => refetchVehicles()} />
-            <div className="w-[6px]" />
-            <ActionChip label="Odo" primary onClick={() => setIsOdometerOpen(true)} />
-          </div>
-        )}
-
-        {/* 2. COMPACT (4x2) */}
-        {selectedTab === "compact" && (
-          <div className="w-full rounded-[20px] p-[12px] space-y-[6px]" style={{ backgroundColor: "#0B0D11" }}>
-            <div className="flex items-center">
-              <div className="flex-1 min-w-0">
-                <div className="text-[14px] font-bold truncate" style={{ color: "#F8FAFC" }}>
-                  {data.vehicleName}
-                </div>
-                <div className="text-[10px]" style={{ color: accent }}>
-                  {data.statusLabel} • {syncedLabel}
-                </div>
-              </div>
-              <ActionChip label="↻" onClick={() => refetchVehicles()} />
-              <div className="w-[6px]" />
-              <ActionChip label="Update" primary onClick={() => setIsOdometerOpen(true)} />
-            </div>
-
-            <div className="flex items-center gap-[10px]">
-              <div
-                className="w-[126px] h-[82px] rounded-[12px] p-[4px] flex items-center justify-center shrink-0"
-                style={{ backgroundColor: "#151922" }}
-              >
-                <AndroidGaugeCanvas data={data} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <SegmentedLedBar data={data} />
-                <div className="mt-[8px] text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  Odo: {formatNumber(data.currentOdometer)} {unit}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#94A3B8" }}>
-                  Driven {formatNumber(data.kmDriven)} / {formatNumber(data.fullTankDistance)} {unit}
-                </div>
+              <div className="text-[11px] truncate" style={{ color: "#94A3B8" }}>
+                {refillHeaderMeta}
               </div>
             </div>
-          </div>
-        )}
-
-        {/* 3. DETAILED (4x3) */}
-        {selectedTab === "detailed" && (
-          <div className="w-full rounded-[22px] p-[14px] space-y-[8px]" style={{ backgroundColor: "#0B0D11" }}>
-            <div className="flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <div className="text-[14px] font-bold truncate" style={{ color: "#F8FAFC" }}>
-                  {data.vehicleName} • Live Gauge
-                </div>
-                <div className="text-[10px] truncate" style={{ color: "#94A3B8" }}>
-                  Refill: {formatNumber(data.refillOdometer)} {unit} • {syncedLabel}
-                </div>
-              </div>
-              <span
-                className="rounded-[8px] px-[8px] py-[4px] text-[10px] font-bold shrink-0"
-                style={{ backgroundColor: "#1F2937", color: accent }}
-              >
-                {data.statusLabel}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-[10px]">
-              <div
-                className="w-[140px] h-[92px] rounded-[14px] p-[4px] flex items-center justify-center shrink-0"
-                style={{ backgroundColor: "#151922" }}
-              >
-                <AndroidGaugeCanvas data={data} />
-              </div>
-              <div className="flex-1 min-w-0 space-y-[6px]">
-                <div className="text-[11px] font-medium tabular-nums" style={{ color: "#F8FAFC" }}>
-                  Driven {formatNumber(data.kmDriven)} / {formatNumber(data.fullTankDistance)} {unit}
-                </div>
-                <SegmentedLedBar data={data} />
-                <div className="text-[10px] font-medium tabular-nums" style={{ color: accent }}>
-                  {data.kmRemaining <= 0
-                    ? "Empty target passed"
-                    : data.status === "reserve"
-                      ? `In reserve (${formatNumber(data.kmRemaining)} ${unit} left)`
-                      : `${formatNumber(data.kmToReserve)} ${unit} to reserve`}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-[6px]">
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Current Odo</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.currentOdometer)}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#14B8A6" }}>
-                  +{formatNumber(data.kmDriven)} {unit}
-                </div>
-              </div>
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Reserve At</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.expectedReserveOdometer)}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#F59E0B" }}>
-                  {data.kmToReserve <= 0 ? "Reached" : `In ${formatNumber(data.kmToReserve)}`}
-                </div>
-              </div>
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Empty At</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.expectedEmptyOdometer)}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#EF4444" }}>
-                  {data.kmRemaining <= 0 ? "Overdue" : `In ${formatNumber(data.kmRemaining)}`}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-[6px] pt-[2px]">
-              <ActionChip label="↻ Refresh" onClick={() => refetchVehicles()} />
-              <ActionChip label="+25" onClick={() => handleQuickAdd(25)} />
-              <ActionChip label="+50" onClick={() => handleQuickAdd(50)} />
-              <div className="flex-1" />
-              <ActionChip label="Update Odo" primary onClick={() => setIsOdometerOpen(true)} />
-            </div>
-          </div>
-        )}
-
-        {/* 4. FULL SCREEN (4x5) */}
-        {selectedTab === "fullscreen" && (
-          <div
-            className="w-full min-h-[540px] rounded-[22px] p-[16px] flex flex-col gap-[12px]"
-            style={{ backgroundColor: "#0B0D11" }}
-          >
-            {/* Header */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <div className="text-[15px] font-bold truncate" style={{ color: "#F8FAFC" }}>
-                  {data.vehicleName} • Live Gauge
-                </div>
-                <div className="text-[11px] truncate" style={{ color: "#94A3B8" }}>
-                  {refillHeaderMeta}
-                </div>
-              </div>
-              <span
-                className="rounded-[8px] px-[8px] py-[4px] text-[10px] font-bold shrink-0"
-                style={{ backgroundColor: "#1F2937", color: accent }}
-              >
-                {data.statusLabel}
-              </span>
-            </div>
-
-            {/* Full-width Meter */}
-            <div
-              className="w-full h-[190px] rounded-[16px] p-[8px] flex items-center justify-center"
-              style={{ backgroundColor: "#151922" }}
+            <span
+              className="rounded-[8px] px-[8px] py-[4px] text-[10px] font-bold shrink-0"
+              style={{ backgroundColor: "#1F2937", color: accent }}
             >
-              <AndroidGaugeCanvas data={data} />
+              {data.statusLabel}
+            </span>
+          </div>
+
+          {/* Full-width Meter */}
+          <div
+            className="w-full h-[190px] rounded-[16px] p-[8px] flex items-center justify-center"
+            style={{ backgroundColor: "#151922" }}
+          >
+            <AndroidGaugeCanvas data={data} />
+          </div>
+
+          {/* Full-width 10-Segment LED Bar */}
+          <div className="w-full rounded-[14px] p-[12px] space-y-[8px]" style={{ backgroundColor: "#151922" }}>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium tabular-nums">
+              <span style={{ color: "#F8FAFC" }}>
+                Driven {formatNumber(data.kmDriven)} / {formatNumber(data.fullTankDistance)} {unit}
+              </span>
+              <span style={{ color: accent }}>
+                {data.kmRemaining <= 0
+                  ? "Empty passed"
+                  : data.status === "reserve"
+                    ? `In reserve (${formatNumber(data.kmRemaining)} ${unit})`
+                    : `${formatNumber(data.kmToReserve)} ${unit} to reserve`}
+              </span>
             </div>
 
-            {/* Full-width 10-Segment LED Bar */}
-            <div className="w-full rounded-[14px] p-[12px] space-y-[8px]" style={{ backgroundColor: "#151922" }}>
-              <div className="flex items-center justify-between gap-2 text-[11px] font-medium tabular-nums">
-                <span style={{ color: "#F8FAFC" }}>
-                  Driven {formatNumber(data.kmDriven)} / {formatNumber(data.fullTankDistance)} {unit}
-                </span>
-                <span style={{ color: accent }}>
-                  {data.kmRemaining <= 0
-                    ? "Empty passed"
-                    : data.status === "reserve"
-                      ? `In reserve (${formatNumber(data.kmRemaining)} ${unit})`
-                      : `${formatNumber(data.kmToReserve)} ${unit} to reserve`}
-                </span>
-              </div>
+            <AndroidLedBarCanvas data={data} />
 
-              <SegmentedLedBar data={data} />
-
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-bold" style={{ color: "#EF4444" }}>E</span>
-                <span style={{ color: "#94A3B8" }}>RESERVE ({formatNumber(data.reserveDistance)} {unit})</span>
-                <span className="font-bold" style={{ color: "#14B8A6" }}>F</span>
-              </div>
-            </div>
-
-            {/* 3 Stat Tiles with km postfix */}
-            <div className="grid grid-cols-3 gap-[6px]">
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Current Odo</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.currentOdometer)} {unit}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#14B8A6" }}>
-                  +{formatNumber(data.kmDriven)} {unit}
-                </div>
-              </div>
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Reserve At</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.expectedReserveOdometer)} {unit}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#F59E0B" }}>
-                  {data.kmToReserve <= 0 ? "Reached" : `In ${formatNumber(data.kmToReserve)} ${unit}`}
-                </div>
-              </div>
-              <div className="rounded-[10px] p-[8px]" style={{ backgroundColor: "#151922" }}>
-                <div className="text-[10px]" style={{ color: "#94A3B8" }}>Empty At</div>
-                <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
-                  {formatNumber(data.expectedEmptyOdometer)} {unit}
-                </div>
-                <div className="text-[10px] tabular-nums" style={{ color: "#EF4444" }}>
-                  {data.kmRemaining <= 0 ? "Overdue" : `In ${formatNumber(data.kmRemaining)} ${unit}`}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex-1" />
-
-            {/* Bottom Bar: Synced time (left) & Refresh + Update (right) */}
-            <div className="flex items-center gap-[6px]">
-              <div className="flex-1 text-[11px]" style={{ color: "#94A3B8" }}>
-                {syncedLabel}
-              </div>
-              <ActionChip label="↻ Refresh" onClick={() => refetchVehicles()} />
-              <ActionChip label="Update" primary onClick={() => setIsOdometerOpen(true)} />
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-bold" style={{ color: "#EF4444" }}>E</span>
+              <span style={{ color: "#94A3B8" }}>RESERVE ({formatNumber(data.reserveDistance)} {unit})</span>
+              <span className="font-bold" style={{ color: "#14B8A6" }}>F</span>
             </div>
           </div>
-        )}
+
+          {/* 3 Stat Tiles with km postfix */}
+          <div className="grid grid-cols-3 gap-[6px]">
+            <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
+              <div className="text-[10px]" style={{ color: "#94A3B8" }}>Current Odo</div>
+              <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
+                {formatNumber(data.currentOdometer)} {unit}
+              </div>
+              <div className="text-[10px] tabular-nums" style={{ color: "#14B8A6" }}>
+                +{formatNumber(data.kmDriven)} {unit}
+              </div>
+            </div>
+            <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
+              <div className="text-[10px]" style={{ color: "#94A3B8" }}>Reserve At</div>
+              <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
+                {formatNumber(data.expectedReserveOdometer)} {unit}
+              </div>
+              <div className="text-[10px] tabular-nums" style={{ color: "#F59E0B" }}>
+                {data.kmToReserve <= 0 ? "Reached" : `In ${formatNumber(data.kmToReserve)} ${unit}`}
+              </div>
+            </div>
+            <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
+              <div className="text-[10px]" style={{ color: "#94A3B8" }}>Empty At</div>
+              <div className="text-[12px] font-bold tabular-nums" style={{ color: "#F8FAFC" }}>
+                {formatNumber(data.expectedEmptyOdometer)} {unit}
+              </div>
+              <div className="text-[10px] tabular-nums" style={{ color: "#EF4444" }}>
+                {data.kmRemaining <= 0 ? "Overdue" : `In ${formatNumber(data.kmRemaining)} ${unit}`}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1" />
+
+          {/* Bottom Bar: Synced time (left) & Refresh (with loading state) + Update (right) */}
+          <div className="flex items-center gap-[6px]">
+            <div className="flex-1 text-[11px]" style={{ color: "#94A3B8" }}>
+              {syncedLabel}
+            </div>
+            <ActionChip
+              label={isFetching ? "⟳ Syncing..." : "↻ Refresh"}
+              disabled={isFetching}
+              activeText={isFetching}
+              onClick={() => refetchVehicles()}
+            />
+            <ActionChip label="Update" primary onClick={() => setIsOdometerOpen(true)} />
+          </div>
+        </div>
       </div>
 
       <UpdateOdometerDialog

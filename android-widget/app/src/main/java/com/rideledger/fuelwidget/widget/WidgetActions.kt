@@ -13,14 +13,14 @@ import com.rideledger.fuelwidget.data.WidgetPrefs
 import com.rideledger.fuelwidget.ui.OdometerInputActivity
 import com.rideledger.fuelwidget.ui.SetupActivity
 
-val KEY_DELTA_KM = ActionParameters.Key<Int>("delta_km")
-
 class RefreshGaugeAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
+        if (WidgetPrefs.isRefreshing(context)) return
+
         val apiUrl = WidgetPrefs.getApiBaseUrl(context)
         val token = WidgetPrefs.getWidgetToken(context)
 
@@ -30,45 +30,22 @@ class RefreshGaugeAction : ActionCallback {
             return
         }
 
-        when (val result = FuelApiClient.fetchFuelGauge(apiUrl, token)) {
-            is ApiResult.Success -> WidgetPrefs.saveCachedGauge(context, result.data)
-            is ApiResult.Error -> WidgetPrefs.saveError(context, result.message)
-        }
+        WidgetPrefs.setRefreshing(context, true)
         updateAllFuelWidgets(context)
-    }
-}
 
-class QuickAddOdometerAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
-        val delta = parameters[KEY_DELTA_KM] ?: return
-        val cached = WidgetPrefs.getCachedGauge(context) ?: return
-        val apiUrl = WidgetPrefs.getApiBaseUrl(context)
-        val token = WidgetPrefs.getWidgetToken(context)
-
-        val targetOdo = (cached.currentOdometer + delta).coerceIn(cached.minOdometer, cached.maxOdometer)
-        if (targetOdo == cached.currentOdometer) return
-
-        when (val updateRes = FuelApiClient.updateOdometer(apiUrl, token, cached.vehicleId, targetOdo)) {
-            is ApiResult.Success -> {
-                when (val fetchRes = FuelApiClient.fetchFuelGauge(apiUrl, token)) {
-                    is ApiResult.Success -> WidgetPrefs.saveCachedGauge(context, fetchRes.data)
-                    is ApiResult.Error -> WidgetPrefs.saveError(context, fetchRes.message)
-                }
+        try {
+            when (val result = FuelApiClient.fetchFuelGauge(apiUrl, token)) {
+                is ApiResult.Success -> WidgetPrefs.saveCachedGauge(context, result.data)
+                is ApiResult.Error -> WidgetPrefs.saveError(context, result.message)
             }
-            is ApiResult.Error -> WidgetPrefs.saveError(context, updateRes.message)
+        } finally {
+            WidgetPrefs.setRefreshing(context, false)
+            updateAllFuelWidgets(context)
         }
-        updateAllFuelWidgets(context)
     }
 }
 
 suspend fun updateAllFuelWidgets(context: Context) {
-    MinimalFuelWidget().updateAll(context)
-    CompactFuelWidget().updateAll(context)
-    DetailedFuelWidget().updateAll(context)
     FullScreenFuelWidget().updateAll(context)
 }
 
