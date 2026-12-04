@@ -69,6 +69,7 @@ suspend fun updateAllFuelWidgets(context: Context) {
     MinimalFuelWidget().updateAll(context)
     CompactFuelWidget().updateAll(context)
     DetailedFuelWidget().updateAll(context)
+    FullScreenFuelWidget().updateAll(context)
 }
 
 fun buildOdometerDialogIntent(context: Context): Intent =

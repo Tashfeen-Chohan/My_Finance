@@ -68,6 +68,19 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_detailed_info" />
         </receiver>
+
+        <!-- Full-Height 4x5 Dashboard Fuel Gauge Widget -->
+        <receiver
+            android:name=".widget.FullScreenFuelWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_fullscreen_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_fullscreen_info" />
+        </receiver>
     </application>
 
 </manifest>

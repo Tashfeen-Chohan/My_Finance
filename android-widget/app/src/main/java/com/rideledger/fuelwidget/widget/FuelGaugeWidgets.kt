@@ -13,6 +13,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -21,6 +22,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -37,6 +39,8 @@ import com.rideledger.fuelwidget.data.WidgetPrefs
 import com.rideledger.fuelwidget.data.formatNumber
 import com.rideledger.fuelwidget.worker.FuelSyncWorker
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 
@@ -63,6 +67,24 @@ private fun formatUpdatedTime(epochMs: Long): String {
     if (epochMs <= 0L) return "Not synced"
     val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
     return "Synced ${fmt.format(Date(epochMs))}"
+}
+
+private fun formatRefillAge(refillDateIso: String?): String? {
+    if (refillDateIso.isNullOrBlank()) return null
+    val parsed = runCatching { Instant.parse(refillDateIso) }.getOrNull() ?: return null
+    val days = ChronoUnit.DAYS.between(parsed, Instant.now()).coerceAtLeast(0L)
+    return when (days) {
+        0L -> "Today"
+        1L -> "1d ago"
+        else -> "${days}d ago"
+    }
+}
+
+private fun formatRefillHeaderMeta(data: FuelGaugeData): String {
+    val parts = mutableListOf("Refill ${formatNumber(data.refillOdometer)} ${data.unit}")
+    data.stationName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+    formatRefillAge(data.refillDate)?.let { parts.add(it) }
+    return parts.joinToString(" • ")
 }
 
 @Composable
@@ -146,6 +168,8 @@ private fun ActionChip(
 
 // 1. MINIMAL WIDGET (2x1)
 class MinimalFuelWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val data = WidgetPrefs.getCachedGauge(context)
@@ -220,6 +244,8 @@ class MinimalFuelWidget : GlanceAppWidget() {
 
 // 2. COMPACT WIDGET (4x2)
 class CompactFuelWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val data = WidgetPrefs.getCachedGauge(context)
@@ -339,6 +365,8 @@ class CompactFuelWidget : GlanceAppWidget() {
 
 // 3. DETAILED WIDGET (4x3 — matches /fuel Live Fuel Gauge)
 class DetailedFuelWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val data = WidgetPrefs.getCachedGauge(context)
@@ -566,6 +594,213 @@ private fun StatTile(
     }
 }
 
+// 4. FULL-HEIGHT DASHBOARD WIDGET (4x5 — full width meter + 10-bar LED + km postfixes)
+class FullScreenFuelWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val data = WidgetPrefs.getCachedGauge(context)
+            val lastUpdated = WidgetPrefs.getLastUpdatedMs(context)
+            val lastErr = WidgetPrefs.getLastError(context)
+
+            if (data == null && !WidgetPrefs.isConfigured(context)) {
+                UnconfiguredWidgetCard(context)
+                return@provideContent
+            }
+            if (data == null) {
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .background(WidgetColors.bg)
+                        .cornerRadius(22.dp)
+                        .padding(16.dp)
+                        .clickable(actionRunCallback<RefreshGaugeAction>()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = lastErr ?: "Tap to fetch live fuel gauge",
+                        style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 13.sp),
+                    )
+                }
+                return@provideContent
+            }
+
+            val accent = statusColor(data.status)
+            val gaugeBitmap = FuelGaugeBitmapRenderer.render(data)
+
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(WidgetColors.bg)
+                    .cornerRadius(22.dp)
+                    .padding(16.dp),
+            ) {
+                // Header: Vehicle Name + Status Badge + Refill • Station • d ago
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .clickable(actionStartActivity(buildWebAppIntent(context))),
+                    ) {
+                        Text(
+                            text = "${data.vehicleName} • Live Gauge",
+                            style = TextStyle(
+                                color = ColorProvider(WidgetColors.textPrimary),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                        Text(
+                            text = formatRefillHeaderMeta(data),
+                            style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 11.sp),
+                        )
+                    }
+
+                    Box(
+                        modifier = GlanceModifier
+                            .background(WidgetColors.pillBg)
+                            .cornerRadius(8.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = data.statusLabel,
+                            style = TextStyle(color = ColorProvider(accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+
+                Spacer(modifier = GlanceModifier.height(12.dp))
+
+                // Full-width Semi-Circular Fuel Gauge Meter
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .background(WidgetColors.surface)
+                        .cornerRadius(16.dp)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(gaugeBitmap),
+                        contentDescription = "Fuel gauge at ${data.fuelPercent}%",
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.fillMaxSize(),
+                    )
+                }
+
+                Spacer(modifier = GlanceModifier.height(12.dp))
+
+                // Full-width 10-Segment LED Fuel Bar Card
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .background(WidgetColors.surface)
+                        .cornerRadius(14.dp)
+                        .padding(12.dp),
+                ) {
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
+                        Text(
+                            text = "Driven ${formatNumber(data.kmDriven)} / ${formatNumber(data.fullTankDistance)} ${data.unit}",
+                            style = TextStyle(
+                                color = ColorProvider(WidgetColors.textPrimary),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            modifier = GlanceModifier.defaultWeight(),
+                        )
+                        Text(
+                            text = if (data.kmRemaining <= 0L) "Empty passed"
+                            else if (data.status == "reserve") "In reserve (${formatNumber(data.kmRemaining)} ${data.unit})"
+                            else "${formatNumber(data.kmToReserve)} ${data.unit} to reserve",
+                            style = TextStyle(color = ColorProvider(accent), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.height(8.dp))
+                    SegmentedFuelBar(data)
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
+                        Text(
+                            text = "E",
+                            style = TextStyle(color = ColorProvider(WidgetColors.red), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        )
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                        Text(
+                            text = "RESERVE (${formatNumber(data.reserveDistance)} ${data.unit})",
+                            style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 10.sp),
+                        )
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                        Text(
+                            text = "F",
+                            style = TextStyle(color = ColorProvider(WidgetColors.teal), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+
+                Spacer(modifier = GlanceModifier.height(12.dp))
+
+                // 3 Stat Tiles with km postfix on all readings
+                Row(modifier = GlanceModifier.fillMaxWidth()) {
+                    StatTile(
+                        label = "Current Odo",
+                        value = "${formatNumber(data.currentOdometer)} ${data.unit}",
+                        sub = "+${formatNumber(data.kmDriven)} ${data.unit}",
+                        subColor = WidgetColors.teal,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    StatTile(
+                        label = "Reserve At",
+                        value = "${formatNumber(data.expectedReserveOdometer)} ${data.unit}",
+                        sub = if (data.kmToReserve <= 0L) "Reached" else "In ${formatNumber(data.kmToReserve)} ${data.unit}",
+                        subColor = WidgetColors.amber,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    StatTile(
+                        label = "Empty At",
+                        value = "${formatNumber(data.expectedEmptyOdometer)} ${data.unit}",
+                        sub = if (data.kmRemaining <= 0L) "Overdue" else "In ${formatNumber(data.kmRemaining)} ${data.unit}",
+                        subColor = WidgetColors.red,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                }
+
+                Spacer(modifier = GlanceModifier.defaultWeight())
+
+                // Bottom Bar: Synced time (left) & Refresh + Update buttons (right)
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = formatUpdatedTime(lastUpdated),
+                        style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 11.sp),
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+
+                    ActionChip(
+                        label = "↻ Refresh",
+                        accent = WidgetColors.textMuted,
+                        modifier = GlanceModifier.clickable(actionRunCallback<RefreshGaugeAction>()),
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    ActionChip(
+                        label = "Update",
+                        accent = WidgetColors.bg,
+                        bgColor = WidgetColors.teal,
+                        modifier = GlanceModifier.clickable(actionStartActivity(buildOdometerDialogIntent(context))),
+                    )
+                }
+            }
+        }
+    }
+}
+
 abstract class BaseFuelWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
@@ -584,4 +819,8 @@ class CompactFuelWidgetReceiver : BaseFuelWidgetReceiver() {
 
 class DetailedFuelWidgetReceiver : BaseFuelWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DetailedFuelWidget()
+}
+
+class FullScreenFuelWidgetReceiver : BaseFuelWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = FullScreenFuelWidget()
 }

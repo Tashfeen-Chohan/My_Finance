@@ -146,13 +146,30 @@ private fun OdometerDialogContent(onClose: () -> Unit) {
                 }
             }
 
-            if (previewPercent != null) {
-                Text(
-                    text = "Gauge Preview: $previewPercent%",
-                    color = Color(0xFF14B8A6),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            if (cached != null && parsed != null) {
+                val delta = parsed - cached.currentOdometer
+                val deltaText = if (delta >= 0L) "+${formatNumber(delta)} $unit" else "${formatNumber(delta)} $unit"
+                val deltaColor = if (delta >= 0L) Color(0xFF14B8A6) else Color(0xFFF59E0B)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Change: $deltaText",
+                        color = deltaColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (previewPercent != null) {
+                        Text(
+                            text = "Gauge Preview: $previewPercent%",
+                            color = Color(0xFF14B8A6),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
 
             if (parsed != null && parsed < minOdo) {
