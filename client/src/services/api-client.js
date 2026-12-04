@@ -1,4 +1,5 @@
 import { env } from "@/env";
+import { saveSwAuthContext } from "@/utils/sw-auth";
 
 const TOKEN_KEY = "my_finance_access_token";
 
@@ -14,6 +15,7 @@ export function setStoredToken(token) {
   } else {
     localStorage.removeItem(TOKEN_KEY);
   }
+  saveSwAuthContext({ apiUrl: env.NEXT_PUBLIC_API_URL, token });
 }
 
 async function apiRequest(endpoint, options = {}) {
@@ -28,6 +30,9 @@ async function apiRequest(endpoint, options = {}) {
   const storedToken = getStoredToken();
   if (storedToken) {
     headers["Authorization"] = `Bearer ${storedToken}`;
+    saveSwAuthContext({ apiUrl: baseUrl, token: storedToken });
+  } else if (typeof window !== "undefined") {
+    saveSwAuthContext({ apiUrl: baseUrl, token: null });
   }
 
   try {

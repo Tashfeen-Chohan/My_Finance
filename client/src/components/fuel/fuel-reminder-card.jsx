@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Fuel, Gauge, Navigation, Settings2 } from "lucide-react";
+import { AlertTriangle, Bell, Fuel, Gauge, Navigation, Settings2 } from "lucide-react";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 import { FuelReminderCardSkeleton } from "@/components/skeletons";
 
@@ -25,6 +25,7 @@ export function FuelReminderCard({
   isLoading = false,
   compactOnMobile = false,
   onOpenPreferences,
+  onOpenNotifications,
   onUpdateOdometer,
 }) {
   const [nowMs] = useState(() => Date.now());
@@ -205,7 +206,7 @@ export function FuelReminderCard({
           </CardDescription>
         </div>
 
-        {(onUpdateOdometer || onOpenPreferences) && (
+        {(onUpdateOdometer || onOpenPreferences || onOpenNotifications) && (
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             {onUpdateOdometer && (
               <Button
@@ -216,6 +217,18 @@ export function FuelReminderCard({
               >
                 <Gauge className="h-3.5 w-3.5" />
                 <span>Update Odometer</span>
+              </Button>
+            )}
+            {onOpenNotifications && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onOpenNotifications}
+                className={`gap-1.5 text-xs shrink-0 h-9 sm:h-8 px-2.5 ${compactOnMobile ? "hidden sm:inline-flex" : ""}`}
+                title="Odometer Push Reminders"
+                aria-label="Odometer Push Reminders"
+              >
+                <Bell className="h-3.5 w-3.5" />
               </Button>
             )}
             {onOpenPreferences && (

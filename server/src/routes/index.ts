@@ -6,6 +6,7 @@ import maintenanceRoutes from "./maintenanceRoutes";
 import dashboardRoutes from "./dashboardRoutes";
 import settingsRoutes from "./settingsRoutes";
 import preferenceRoutes from "./preferenceRoutes";
+import notificationRoutes from "./notificationRoutes";
 
 const router = Router();
 
@@ -16,5 +17,6 @@ router.use("/maintenance", maintenanceRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/preferences", preferenceRoutes);
+router.use("/notifications", notificationRoutes);
 
 export default router;
