@@ -11,6 +11,8 @@ object WidgetPrefs {
     private const val KEY_LAST_UPDATED_MS = "last_updated_ms"
     private const val KEY_LAST_ERROR = "last_error"
     private const val KEY_IS_REFRESHING = "is_refreshing"
+    private const val KEY_REFRESH_STARTED_MS = "refresh_started_ms"
+    private const val REFRESH_TIMEOUT_MS = 30_000L
 
     const val DEFAULT_API_URL = "https://my-finance-api-three.vercel.app/api"
     const val DEFAULT_WEB_APP_URL = "https://my-finance-vault.vercel.app/fuel"
@@ -64,10 +66,21 @@ object WidgetPrefs {
         }.apply()
     }
 
-    fun isRefreshing(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_IS_REFRESHING, false)
+    fun isRefreshing(context: Context): Boolean {
+        val p = prefs(context)
+        if (!p.getBoolean(KEY_IS_REFRESHING, false)) return false
+        val startedAt = p.getLong(KEY_REFRESH_STARTED_MS, 0L)
+        return System.currentTimeMillis() - startedAt < REFRESH_TIMEOUT_MS
+    }
 
     fun setRefreshing(context: Context, refreshing: Boolean) {
-        prefs(context).edit().putBoolean(KEY_IS_REFRESHING, refreshing).apply()
+        prefs(context).edit().apply {
+            putBoolean(KEY_IS_REFRESHING, refreshing)
+            if (refreshing) {
+                putLong(KEY_REFRESH_STARTED_MS, System.currentTimeMillis())
+            } else {
+                remove(KEY_REFRESH_STARTED_MS)
+            }
+        }.apply()
     }
 }

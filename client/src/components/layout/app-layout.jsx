@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
-import Image from "next/image";
+import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/use-auth-store";
 import { apiClient } from "@/services/api-client";
@@ -9,20 +8,53 @@ import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { MobileNav } from "./mobile-nav";
 import { AmbientBackground } from "./ambient-background";
-import { Loader2 } from "lucide-react";
+import { SplashScreen } from "./splash-screen";
+
+async function wakeBackendWithRetry(signal) {
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (signal.aborted) return;
+    try {
+      const res = await apiClient.get("/health");
+      if (res.success && res.data?.dbConnected !== false) {
+        return;
+      }
+    } catch {
+      // Retry on transient cold-start error
+    }
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+}
 
 export function AppLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, isInitialized, isLoading, checkAuthSession } = useAuthStore();
+  const { isAuthenticated, isInitialized, checkAuthSession } = useAuthStore();
+  const [isBackendReady, setIsBackendReady] = useState(false);
 
   const isLoginPage = pathname === "/login";
   const isPublicPage = isLoginPage;
 
   useEffect(() => {
-    // Pre-warm serverless backend + DB connection and verify session in background
-    apiClient.get("/health").catch(() => {});
-    checkAuthSession();
+    const controller = new AbortController();
+    const safetyTimer = setTimeout(() => setIsBackendReady(true), 10000);
+
+    Promise.allSettled([
+      wakeBackendWithRetry(controller.signal),
+      checkAuthSession(),
+    ]).finally(() => {
+      clearTimeout(safetyTimer);
+      if (!controller.signal.aborted) {
+        setIsBackendReady(true);
+      }
+    });
+
+    return () => {
+      clearTimeout(safetyTimer);
+      controller.abort();
+    };
   }, [checkAuthSession]);
 
   useEffect(() => {
@@ -45,38 +77,9 @@ export function AppLayout({ children }) {
     );
   }
 
-  // Show fullscreen authentication loader ONLY if uninitialized AND not authenticated
-  if (!isInitialized && !isAuthenticated) {
-    return (
-      <div className="bg-background relative flex min-h-screen items-center justify-center overflow-hidden p-4">
-        <div className="relative z-10 flex flex-col items-center justify-center space-y-6 text-center">
-          {/* Clean Tactile Icon Container */}
-          <div className="group relative flex items-center justify-center">
-            <div className="border-border bg-card relative flex h-20 w-20 items-center justify-center rounded-2xl border p-2.5 shadow-sm transition-transform duration-300 group-hover:scale-105">
-              <Image
-                src="/icons/icon-192x192.png"
-                alt="RideLedger Logo"
-                width={72}
-                height={72}
-                className="h-full w-full rounded-xl object-cover"
-                priority
-              />
-            </div>
-          </div>
-
-          {/* Title & Status Pill */}
-          <div className="flex flex-col items-center space-y-2.5">
-            <h2 className="text-foreground text-2xl font-bold tracking-tight">
-              RideLedger
-            </h2>
-            <div className="border-border bg-card flex items-center gap-2.5 rounded-full border px-4 py-1.5 text-xs font-medium text-muted-foreground shadow-sm">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              <span>Verifying secure session...</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+  // Show animated splash screen while waking Vercel backend + DB or verifying initial session
+  if (isBackendReady || (!isInitialized && !isAuthenticated)) {
+    return <SplashScreen />;
   }
 
   // If unauthenticated on private route, return null while router redirects to /login
@@ -88,9 +91,9 @@ export function AppLayout({ children }) {
   return (
     <div className="bg-background relative flex min-h-screen">
       <AmbientBackground />
-        <Sidebar />
+      <Sidebar />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-          <Header />
+        <Header />
         <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-8">{children}</main>
       </div>
       <MobileNav />

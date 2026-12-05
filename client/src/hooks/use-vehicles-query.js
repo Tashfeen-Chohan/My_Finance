@@ -36,7 +36,6 @@ export function useDefaultVehicle() {
     queryFn: async () => {
       return await fetchDefaultVehicle();
     },
-    initialData: defaultVehicle,
     staleTime: 5 * 60 * 1000,
   });
 

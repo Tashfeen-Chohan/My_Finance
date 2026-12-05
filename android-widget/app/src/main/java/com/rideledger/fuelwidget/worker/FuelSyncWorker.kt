@@ -25,22 +25,25 @@ class FuelSyncWorker(
         val apiUrl = WidgetPrefs.getApiBaseUrl(applicationContext)
         val token = WidgetPrefs.getWidgetToken(applicationContext)
 
-        if (token.isBlank()) {
-            WidgetPrefs.saveError(applicationContext, "Tap to configure widget token")
+        try {
+            if (token.isBlank()) {
+                WidgetPrefs.saveError(applicationContext, "Tap to configure widget token")
+                return Result.success()
+            }
+
+            when (val result = FuelApiClient.fetchFuelGauge(apiUrl, token)) {
+                is ApiResult.Success -> {
+                    WidgetPrefs.saveCachedGauge(applicationContext, result.data)
+                }
+                is ApiResult.Error -> {
+                    WidgetPrefs.saveError(applicationContext, result.message)
+                }
+            }
+        } finally {
+            WidgetPrefs.setRefreshing(applicationContext, false)
             updateAllFuelWidgets(applicationContext)
-            return Result.success()
         }
 
-        when (val result = FuelApiClient.fetchFuelGauge(apiUrl, token)) {
-            is ApiResult.Success -> {
-                WidgetPrefs.saveCachedGauge(applicationContext, result.data)
-            }
-            is ApiResult.Error -> {
-                WidgetPrefs.saveError(applicationContext, result.message)
-            }
-        }
-
-        updateAllFuelWidgets(applicationContext)
         return Result.success()
     }
 

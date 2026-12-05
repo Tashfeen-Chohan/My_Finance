@@ -32,7 +32,7 @@ export function useDashboardRecentActivity(vehicleId) {
       return res.data?.data || [];
     },
     enabled: Boolean(vehicleId),
-    staleTime: 1 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -47,7 +47,7 @@ export function useDashboardUpcomingReminders(vehicleId) {
       return res.data?.data || [];
     },
     enabled: Boolean(vehicleId),
-    staleTime: 2 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
