@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -18,6 +19,7 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -29,6 +31,8 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -170,15 +174,40 @@ private fun StatTile(
 // FULL-HEIGHT DASHBOARD WIDGET (4x5)
 class FullScreenFuelWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Single
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            val data = WidgetPrefs.getCachedGauge(context)
-            val lastUpdated = WidgetPrefs.getLastUpdatedMs(context)
-            val lastErr = WidgetPrefs.getLastError(context)
-            val refreshing = WidgetPrefs.isRefreshing(context)
+            val prefs = currentState<Preferences>()
+            val hasGlanceState = prefs[GLANCE_SYNC_VERSION] != null
 
-            if (data == null && !WidgetPrefs.isConfigured(context)) {
+            val data = if (hasGlanceState) {
+                FuelGaugeData.fromJsonString(prefs[GLANCE_GAUGE_JSON])
+            } else {
+                WidgetPrefs.getCachedGauge(context)
+            }
+            val lastUpdated = if (hasGlanceState) {
+                prefs[GLANCE_UPDATED_MS] ?: 0L
+            } else {
+                WidgetPrefs.getLastUpdatedMs(context)
+            }
+            val lastErr = if (hasGlanceState) {
+                prefs[GLANCE_ERROR]?.takeIf { it.isNotBlank() }
+            } else {
+                WidgetPrefs.getLastError(context)
+            }
+            val refreshing = if (hasGlanceState) {
+                prefs[GLANCE_REFRESHING] == true && WidgetPrefs.isRefreshing(context)
+            } else {
+                WidgetPrefs.isRefreshing(context)
+            }
+            val configured = if (hasGlanceState) {
+                prefs[GLANCE_CONFIGURED] == true
+            } else {
+                WidgetPrefs.isConfigured(context)
+            }
+
+            if (data == null && !configured) {
                 UnconfiguredWidgetCard(context)
                 return@provideContent
             }
@@ -385,11 +414,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                     ActionChip(
                         label = if (refreshing) "⟳ Syncing..." else "↻ Refresh",
                         accent = if (refreshing) WidgetColors.teal else WidgetColors.textMuted,
-                        modifier = if (refreshing) {
-                            GlanceModifier
-                        } else {
-                            GlanceModifier.clickable(actionRunCallback<RefreshGaugeAction>())
-                        },
+                        modifier = GlanceModifier.clickable(actionRunCallback<RefreshGaugeAction>()),
                     )
                     Spacer(modifier = GlanceModifier.width(6.dp))
                     ActionChip(

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient, setStoredToken, getStoredToken } from "@/services/api-client";
 import { clearPersistedQueryCache } from "@/components/providers/query-provider";
+import { DEFAULT_VEHICLE_ID_STORAGE_KEY } from "@/stores/use-vehicle-store";
 
 export const useAuthStore = create(
   persist(
@@ -98,6 +99,9 @@ export const useAuthStore = create(
         } finally {
           setStoredToken(null);
           clearPersistedQueryCache();
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem(DEFAULT_VEHICLE_ID_STORAGE_KEY);
+          }
           set({ user: null, isAuthenticated: false, isLoading: false });
         }
       },
