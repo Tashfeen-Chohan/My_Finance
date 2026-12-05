@@ -78,7 +78,7 @@ export function AppLayout({ children }) {
   }
 
   // Show animated splash screen while waking Vercel backend + DB or verifying initial session
-  if (isBackendReady || (!isInitialized && !isAuthenticated)) {
+  if (!isBackendReady || (!isInitialized && !isAuthenticated)) {
     return <SplashScreen />;
   }
 
