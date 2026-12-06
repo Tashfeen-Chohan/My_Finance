@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { useAuthStore } from "@/stores/use-auth-store";
-import { apiClient } from "@/services/api-client";
+import { apiClient, getStoredToken } from "@/services/api-client";
+import { env } from "@/env";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WidgetTokenCard } from "@/components/settings/widget-token-card";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -18,6 +20,8 @@ import {
   Upload,
   FileSpreadsheet,
   Printer,
+  FileText,
+  Loader2,
   LogOut,
   ShieldCheck,
   CheckCircle2,
@@ -28,6 +32,18 @@ export default function SettingsPage() {
   const { user, logout } = useAuthStore();
   const { toast } = useToast();
   const fileInputRef = useRef(null);
+  const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const monthOptions = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: 24 }, (_, idx) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - idx, 1);
+      const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      return { value, label };
+    });
+  }, []);
 
   // Export Full Backup JSON
   const handleExportBackup = async () => {
@@ -146,16 +162,14 @@ export default function SettingsPage() {
         return;
       }
 
-      const headers = ["Date", "Title", "Category", "Odometer (km)", "Parts Cost", "Labor Cost", "Total Cost", "Workshop"];
+      const headers = ["Date", "Title", "Category", "Workshop", "Odometer (km)", "Total Cost"];
       const rows = logs.map((m) => [
         m.date ? new Date(m.date).toLocaleDateString() : "",
-        `"${m.title || ""}"`,
+        `"${(m.title || "").replace(/"/g, '""')}"`,
         m.category || "",
+        `"${(m.serviceProvider || "").replace(/"/g, '""')}"`,
         m.odometer || 0,
-        m.partsCost || 0,
-        m.laborCost || 0,
-        m.totalCost || 0,
-        `"${m.serviceProvider || ""}"`,
+        m.cost ?? m.totalCost ?? 0,
       ]);
 
       const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -171,6 +185,56 @@ export default function SettingsPage() {
       toast({ title: "CSV Downloaded", description: "Maintenance records exported to CSV" });
     } catch (err) {
       toast({ title: "Export Error", description: "Failed to generate CSV", variant: "destructive" });
+    }
+  };
+
+  // View / Print Monthly Analytic PDF Report
+  const handleMonthlyPdfReport = async () => {
+    if (!/^\d{4}-\d{2}$/.test(reportMonth)) {
+      toast({ title: "Invalid Month", description: "Please select a valid month (YYYY-MM).", variant: "destructive" });
+      return;
+    }
+
+    setIsDownloadingPdf(true);
+    try {
+      const token = getStoredToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await fetch(
+        `${env.NEXT_PUBLIC_API_URL}/reports/monthly/pdf?month=${encodeURIComponent(reportMonth)}`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers,
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const opened = window.open(url, "_blank");
+
+      if (!opened) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `RideLedger_Report_${reportMonth}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast({ title: "PDF Report Ready", description: `Generated analytic report for ${reportMonth}` });
+    } catch (err) {
+      toast({
+        title: "Report Error",
+        description: err?.message || "Failed to generate monthly PDF report",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -290,6 +354,36 @@ export default function SettingsPage() {
             <Button onClick={() => window.print()} variant="outline" size="sm" className="w-full sm:w-auto gap-2 font-medium">
               <Printer className="h-4 w-4" />
               Print / PDF
+            </Button>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-border/60 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                Monthly Report:
+              </span>
+              <Select value={reportMonth} onValueChange={setReportMonth}>
+                <SelectTrigger className="h-9 min-h-[36px] w-[180px] text-xs">
+                  <SelectValue placeholder="Select month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {monthOptions.map((m) => (
+                    <SelectItem key={m.value} value={m.value} className="text-xs">
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              onClick={handleMonthlyPdfReport}
+              disabled={isDownloadingPdf || !reportMonth}
+              variant="secondary"
+              size="sm"
+              className="w-full sm:w-auto gap-2 font-medium"
+            >
+              {isDownloadingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              {isDownloadingPdf ? "Generating PDF..." : "View / Print Monthly PDF"}
             </Button>
           </div>
         </CardContent>
