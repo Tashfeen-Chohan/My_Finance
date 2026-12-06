@@ -54,22 +54,7 @@ export const sendTest = async (req: AuthRequest, res: Response): Promise<void> =
   res.json({ success: true, data: result });
 };
 
-export const triggerCron = async (req: Request, res: Response): Promise<void> => {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.authorization;
-  const headerSecret = req.headers["x-cron-secret"];
-  const querySecret = req.query.secret;
-
-  const isAuthorized =
-    cronSecret &&
-    (authHeader === `Bearer ${cronSecret}` ||
-      headerSecret === cronSecret ||
-      querySecret === cronSecret);
-
-  if (!isAuthorized) {
-    throw UnauthorizedError("Invalid cron secret");
-  }
-
+export const triggerCron = async (_req: Request, res: Response): Promise<void> => {
   const result = await runScheduledReminders();
   res.json({ success: true, data: result });
 };

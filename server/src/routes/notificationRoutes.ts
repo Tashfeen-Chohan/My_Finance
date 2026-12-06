@@ -9,6 +9,7 @@ import {
   triggerCron,
 } from "../controllers/notificationController";
 import { authenticateJwt } from "../middleware/authMiddleware";
+import { requireCronSecret } from "../middleware/cronMiddleware";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { validateRequest } from "../middleware/validateRequest";
 import {
@@ -21,8 +22,7 @@ const router = Router();
 
 // Public & Cron endpoints
 router.get("/vapid-public-key", asyncHandler(getPublicKey));
-router.get("/cron", asyncHandler(triggerCron));
-router.post("/cron", asyncHandler(triggerCron));
+router.get("/cron", requireCronSecret, asyncHandler(triggerCron));
 
 // Authenticated user endpoints
 router.use(authenticateJwt);

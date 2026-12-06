@@ -7,6 +7,7 @@ import dashboardRoutes from "./dashboardRoutes";
 import settingsRoutes from "./settingsRoutes";
 import preferenceRoutes from "./preferenceRoutes";
 import notificationRoutes from "./notificationRoutes";
+import backupRoutes from "./backupRoutes";
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/preferences", preferenceRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/backup", backupRoutes);
 
 export default router;
