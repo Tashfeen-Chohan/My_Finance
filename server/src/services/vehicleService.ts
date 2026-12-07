@@ -125,6 +125,78 @@ async function getVehicleOdometerContext(vehicle: IVehicle, userId: string) {
   };
 }
 
+export interface WidgetReminderTarget {
+  title: string;
+  minOdometer: number | null;
+  maxOdometer: number | null;
+  targetOdometer: number;
+  kmRemaining: number;
+  isOverdue: boolean;
+}
+
+async function getVehicleUpcomingWidgetReminders(
+  vehicleId: string,
+  userId: string,
+  liveOdometer: number
+): Promise<{ nextOilChange: WidgetReminderTarget | null; nextService: WidgetReminderTarget | null }> {
+  const items = await MaintenanceExpense.find({
+    userId,
+    vehicleId,
+    isDeleted: false,
+    $or: [
+      { isOilChangeCompleted: { $ne: true }, nextOilChangeOdometer: { $gt: 0 } },
+      { isOilChangeCompleted: { $ne: true }, nextOilChangeOdometerMin: { $gt: 0 } },
+      { isOilChangeCompleted: { $ne: true }, nextOilChangeOdometerMax: { $gt: 0 } },
+      { isServiceCompleted: { $ne: true }, nextServiceOdometer: { $gt: 0 } },
+      { isServiceCompleted: { $ne: true }, nextServiceOdometerMin: { $gt: 0 } },
+      { isServiceCompleted: { $ne: true }, nextServiceOdometerMax: { $gt: 0 } },
+    ],
+  })
+    .select(
+      "title nextOilChangeOdometer nextOilChangeOdometerMin nextOilChangeOdometerMax isOilChangeCompleted nextServiceOdometer nextServiceOdometerMin nextServiceOdometerMax isServiceCompleted"
+    )
+    .lean();
+
+  let nextOilChange: WidgetReminderTarget | null = null;
+  let nextService: WidgetReminderTarget | null = null;
+
+  for (const item of items) {
+    const oilMin = item.nextOilChangeOdometerMin ?? (item.nextOilChangeOdometerMax ? null : item.nextOilChangeOdometer ?? null);
+    const oilMax = item.nextOilChangeOdometerMax ?? (item.nextOilChangeOdometerMin ? null : item.nextOilChangeOdometer ?? null);
+    if (!item.isOilChangeCompleted && (oilMin || oilMax)) {
+      const target = Number(oilMin || oilMax || 0);
+      if (!nextOilChange || target < nextOilChange.targetOdometer) {
+        nextOilChange = {
+          title: item.title,
+          minOdometer: oilMin ? Number(oilMin) : null,
+          maxOdometer: oilMax ? Number(oilMax) : null,
+          targetOdometer: target,
+          kmRemaining: target - liveOdometer,
+          isOverdue: liveOdometer >= target,
+        };
+      }
+    }
+
+    const svcMin = item.nextServiceOdometerMin ?? (item.nextServiceOdometerMax ? null : item.nextServiceOdometer ?? null);
+    const svcMax = item.nextServiceOdometerMax ?? (item.nextServiceOdometerMin ? null : item.nextServiceOdometer ?? null);
+    if (!item.isServiceCompleted && (svcMin || svcMax)) {
+      const target = Number(svcMin || svcMax || 0);
+      if (!nextService || target < nextService.targetOdometer) {
+        nextService = {
+          title: item.title,
+          minOdometer: svcMin ? Number(svcMin) : null,
+          maxOdometer: svcMax ? Number(svcMax) : null,
+          targetOdometer: target,
+          kmRemaining: target - liveOdometer,
+          isOverdue: liveOdometer >= target,
+        };
+      }
+    }
+  }
+
+  return { nextOilChange, nextService };
+}
+
 export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: string) => {
   const vehicle =
     vehicleIdOrDefault === "default"
@@ -139,6 +211,11 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
   const vehicleOdometer = Number(vehicle.currentOdometer || 0);
 
   if (!ctx.latestFullTank) {
+    const upcomingReminders = await getVehicleUpcomingWidgetReminders(
+      vehicle._id.toString(),
+      userId,
+      vehicleOdometer
+    );
     return {
       vehicleId: vehicle._id.toString(),
       vehicleName: vehicle.name,
@@ -160,6 +237,7 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
       expectedEmptyOdometer: vehicleOdometer,
       status: "no_refill" as const,
       statusLabel: "No Full Tank Refill",
+      upcomingReminders,
     };
   }
 
@@ -178,6 +256,11 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
   const isReserve = !isEmpty && kmRemaining <= ctx.reserveDistance;
   const status = isEmpty ? ("empty" as const) : isReserve ? ("reserve" as const) : ("healthy" as const);
   const statusLabel = isEmpty ? "Empty / Refill Now" : isReserve ? "Reserve Zone" : "Healthy Range";
+  const upcomingReminders = await getVehicleUpcomingWidgetReminders(
+    vehicle._id.toString(),
+    userId,
+    liveOdometer
+  );
 
   return {
     vehicleId: vehicle._id.toString(),
@@ -200,6 +283,7 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
     expectedEmptyOdometer,
     status,
     statusLabel,
+    upcomingReminders,
   };
 };
 

@@ -3,9 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useVehicles, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 import { useFuelExpenses } from "@/hooks/use-fuel-query";
+import { useUpcomingServices } from "@/hooks/use-maintenance-query";
 import { usePreferences } from "@/hooks/use-preferences-query";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
+import { Droplet, Wrench } from "lucide-react";
 
 function formatNumber(n) {
   return Number(n || 0).toLocaleString("en-US");
@@ -231,6 +233,7 @@ function ActionChip({ label, primary = false, disabled = false, activeText = fal
 export default function WidgetPreviewPage() {
   const { data: vehicles = [], refetch: refetchVehicles, isFetching } = useVehicles();
   const { data: fuelExpenses = [] } = useFuelExpenses(null);
+  const { data: upcomingServices = [], refetch: refetchUpcoming } = useUpcomingServices();
   const { data: preferences = DEFAULT_PREFERENCES } = usePreferences();
   const updateVehicleOdometer = useUpdateVehicleOdometer();
 
@@ -310,6 +313,48 @@ export default function WidgetPreviewPage() {
   const age = formatRefillAge(data.refillDate);
   if (age) refillMetaParts.push(age);
   const refillHeaderMeta = refillMetaParts.join(" • ");
+
+  // Extract only the 2 main reminders for the active vehicle: Next Oil Change & Next Service
+  const vehicleUpcoming = upcomingServices.filter(
+    (item) => !data.vehicleId || item.vehicleId === data.vehicleId
+  );
+
+  let nextOilChange = null;
+  let nextService = null;
+
+  for (const item of vehicleUpcoming) {
+    const oilMin = item.nextOilChangeOdometerMin ?? (item.nextOilChangeOdometerMax ? null : item.nextOilChangeOdometer);
+    const oilMax = item.nextOilChangeOdometerMax ?? (item.nextOilChangeOdometerMin ? null : item.nextOilChangeOdometer);
+    if (!item.isOilChangeCompleted && (oilMin || oilMax)) {
+      const target = Number(oilMin || oilMax || 0);
+      if (!nextOilChange || target < nextOilChange.target) {
+        nextOilChange = {
+          target,
+          rangeLabel:
+            oilMin && oilMax && oilMin !== oilMax
+              ? `${formatNumber(oilMin)}–${formatNumber(oilMax)} ${unit}`
+              : `${formatNumber(target)} ${unit}`,
+          remaining: target - liveOdometer,
+        };
+      }
+    }
+
+    const svcMin = item.nextServiceOdometerMin ?? (item.nextServiceOdometerMax ? null : item.nextServiceOdometer);
+    const svcMax = item.nextServiceOdometerMax ?? (item.nextServiceOdometerMin ? null : item.nextServiceOdometer);
+    if (!item.isServiceCompleted && (svcMin || svcMax)) {
+      const target = Number(svcMin || svcMax || 0);
+      if (!nextService || target < nextService.target) {
+        nextService = {
+          target,
+          rangeLabel:
+            svcMin && svcMax && svcMin !== svcMax
+              ? `${formatNumber(svcMin)}–${formatNumber(svcMax)} ${unit}`
+              : `${formatNumber(target)} ${unit}`,
+          remaining: target - liveOdometer,
+        };
+      }
+    }
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-12">
@@ -409,6 +454,65 @@ export default function WidgetPreviewPage() {
             </div>
           </div>
 
+          {/* 2 Main Upcoming Reminders: Next Oil Change & Next Service */}
+          <div className="grid grid-cols-2 gap-[6px]">
+            <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
+              <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "#94A3B8" }}>
+                <Droplet className="h-3 w-3 shrink-0" style={{ color: "#F59E0B" }} />
+                <span>Next Oil Change</span>
+              </div>
+              <div className="text-[11px] font-bold tabular-nums mt-0.5 truncate" style={{ color: "#F8FAFC" }}>
+                {nextOilChange ? nextOilChange.rangeLabel : "Not set"}
+              </div>
+              <div
+                className="text-[10px] tabular-nums"
+                style={{
+                  color: !nextOilChange
+                    ? "#64748B"
+                    : nextOilChange.remaining <= 0
+                      ? "#EF4444"
+                      : nextOilChange.remaining <= 200
+                        ? "#F59E0B"
+                        : "#14B8A6",
+                }}
+              >
+                {!nextOilChange
+                  ? "No target"
+                  : nextOilChange.remaining <= 0
+                    ? `Overdue (${formatNumber(Math.abs(nextOilChange.remaining))} ${unit})`
+                    : `In ${formatNumber(nextOilChange.remaining)} ${unit}`}
+              </div>
+            </div>
+
+            <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
+              <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "#94A3B8" }}>
+                <Wrench className="h-3 w-3 shrink-0" style={{ color: "#0EA5E9" }} />
+                <span>Next Service</span>
+              </div>
+              <div className="text-[11px] font-bold tabular-nums mt-0.5 truncate" style={{ color: "#F8FAFC" }}>
+                {nextService ? nextService.rangeLabel : "Not set"}
+              </div>
+              <div
+                className="text-[10px] tabular-nums"
+                style={{
+                  color: !nextService
+                    ? "#64748B"
+                    : nextService.remaining <= 0
+                      ? "#EF4444"
+                      : nextService.remaining <= 200
+                        ? "#F59E0B"
+                        : "#0EA5E9",
+                }}
+              >
+                {!nextService
+                  ? "No target"
+                  : nextService.remaining <= 0
+                    ? `Overdue (${formatNumber(Math.abs(nextService.remaining))} ${unit})`
+                    : `In ${formatNumber(nextService.remaining)} ${unit}`}
+              </div>
+            </div>
+          </div>
+
           <div className="flex-1" />
 
           {/* Bottom Bar: Synced time (left) & Refresh (with loading state) + Update (right) */}
@@ -420,7 +524,10 @@ export default function WidgetPreviewPage() {
               label={isFetching ? "⟳ Syncing..." : "↻ Refresh"}
               disabled={isFetching}
               activeText={isFetching}
-              onClick={() => refetchVehicles()}
+              onClick={() => {
+                refetchVehicles();
+                refetchUpcoming();
+              }}
             />
             <ActionChip label="Update" primary onClick={() => setIsOdometerOpen(true)} />
           </div>
