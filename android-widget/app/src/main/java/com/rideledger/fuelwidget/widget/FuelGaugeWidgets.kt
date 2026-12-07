@@ -39,6 +39,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.rideledger.fuelwidget.data.FuelGaugeData
 import com.rideledger.fuelwidget.data.WidgetPrefs
+import com.rideledger.fuelwidget.data.WidgetReminderTarget
 import com.rideledger.fuelwidget.data.formatNumber
 import com.rideledger.fuelwidget.worker.FuelSyncWorker
 import java.text.SimpleDateFormat
@@ -46,6 +47,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private object WidgetColors {
     val bg = Color(0xFF0B0D11)
@@ -53,7 +55,9 @@ private object WidgetColors {
     val surfaceElevated = Color(0xFF1E2430)
     val textPrimary = Color(0xFFF8FAFC)
     val textMuted = Color(0xFF94A3B8)
+    val textSubtle = Color(0xFF64748B)
     val teal = Color(0xFF14B8A6)
+    val sky = Color(0xFF0EA5E9)
     val amber = Color(0xFFF59E0B)
     val red = Color(0xFFEF4444)
     val pillBg = Color(0xFF1F2937)
@@ -169,6 +173,35 @@ private fun StatTile(
             style = TextStyle(color = ColorProvider(subColor), fontSize = 10.sp),
         )
     }
+}
+
+@Composable
+private fun ReminderStatTile(
+    label: String,
+    reminder: WidgetReminderTarget?,
+    unit: String,
+    healthyColor: Color,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    val valueText = reminder?.formatRange(unit) ?: "Not set"
+    val subText = when {
+        reminder == null -> "No target"
+        reminder.kmRemaining <= 0L -> "Overdue (${formatNumber(abs(reminder.kmRemaining))} $unit)"
+        else -> "In ${formatNumber(reminder.kmRemaining)} $unit"
+    }
+    val subColor = when {
+        reminder == null -> WidgetColors.textSubtle
+        reminder.kmRemaining <= 0L -> WidgetColors.red
+        reminder.kmRemaining <= 200L -> WidgetColors.amber
+        else -> healthyColor
+    }
+    StatTile(
+        label = label,
+        value = valueText,
+        sub = subText,
+        subColor = subColor,
+        modifier = modifier,
+    )
 }
 
 // FULL-HEIGHT DASHBOARD WIDGET (4x5)
@@ -394,6 +427,27 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                         value = "${formatNumber(data.expectedEmptyOdometer)} ${data.unit}",
                         sub = if (data.kmRemaining <= 0L) "Overdue" else "In ${formatNumber(data.kmRemaining)} ${data.unit}",
                         subColor = WidgetColors.red,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                }
+
+                Spacer(modifier = GlanceModifier.height(6.dp))
+
+                // 4b. 2 Main Upcoming Reminders: Next Oil Change & Next Service
+                Row(modifier = GlanceModifier.fillMaxWidth()) {
+                    ReminderStatTile(
+                        label = "Next Oil Change",
+                        reminder = data.nextOilChange,
+                        unit = data.unit,
+                        healthyColor = WidgetColors.teal,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    ReminderStatTile(
+                        label = "Next Service",
+                        reminder = data.nextService,
+                        unit = data.unit,
+                        healthyColor = WidgetColors.sky,
                         modifier = GlanceModifier.defaultWeight(),
                     )
                 }
