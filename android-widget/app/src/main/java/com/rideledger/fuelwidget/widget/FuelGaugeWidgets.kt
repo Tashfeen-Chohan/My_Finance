@@ -1,6 +1,8 @@
 package com.rideledger.fuelwidget.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -431,7 +433,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                     )
                 }
 
-                Spacer(modifier = GlanceModifier.height(6.dp))
+                Spacer(modifier = GlanceModifier.height(12.dp))
 
                 // 4b. 2 Main Upcoming Reminders: Next Oil Change & Next Service
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
@@ -490,5 +492,23 @@ class FullScreenFuelWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onEnabled(context)
         FuelSyncWorker.schedulePeriodicSync(context)
         FuelSyncWorker.triggerImmediateSync(context)
+    }
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        FuelSyncWorker.schedulePeriodicSync(context)
+        FuelSyncWorker.triggerImmediateSync(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            FuelSyncWorker.schedulePeriodicSync(context)
+            FuelSyncWorker.triggerImmediateSync(context)
+        }
     }
 }
