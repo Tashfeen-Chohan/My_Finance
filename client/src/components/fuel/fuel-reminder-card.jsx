@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Bell, Fuel, Gauge, Navigation, Settings2 } from "lucide-react";
+import { AlertTriangle, Bell, Fuel, Gauge, History, Navigation, Settings2 } from "lucide-react";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 import { FuelReminderCardSkeleton } from "@/components/skeletons";
 
@@ -27,6 +27,7 @@ export function FuelReminderCard({
   onOpenPreferences,
   onOpenNotifications,
   onUpdateOdometer,
+  onOpenOdometerHistory,
 }) {
   const [nowMs] = useState(() => Date.now());
   const [hasEntered, setHasEntered] = useState(false);
@@ -206,7 +207,7 @@ export function FuelReminderCard({
           </CardDescription>
         </div>
 
-        {(onUpdateOdometer || onOpenPreferences || onOpenNotifications) && (
+        {(onUpdateOdometer || onOpenOdometerHistory || onOpenPreferences || onOpenNotifications) && (
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             {onUpdateOdometer && (
               <Button
@@ -217,6 +218,18 @@ export function FuelReminderCard({
               >
                 <Gauge className="h-3.5 w-3.5" />
                 <span>Update Odometer</span>
+              </Button>
+            )}
+            {onOpenOdometerHistory && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenOdometerHistory(activeVehicle)}
+                className="h-9 sm:h-8 px-2.5 shrink-0"
+                title="Odometer History"
+                aria-label="Odometer History"
+              >
+                <History className="h-3.5 w-3.5" />
               </Button>
             )}
             {onOpenNotifications && (

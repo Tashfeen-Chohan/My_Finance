@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
-import { VEHICLES_QUERY_KEY } from "./use-vehicles-query";
+import { VEHICLES_QUERY_KEY, ODOMETER_LOGS_QUERY_KEY } from "./use-vehicles-query";
 
 export const FUEL_QUERY_KEY = ["fuel-expenses"];
 
@@ -43,6 +43,7 @@ export function useAddFuelExpense() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
   });
 }
@@ -74,6 +75,7 @@ export function useUpdateFuelExpense() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
   });
 }
@@ -92,6 +94,7 @@ export function useDeleteFuelExpense() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
   });
 }

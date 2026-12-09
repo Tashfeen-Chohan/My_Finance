@@ -22,6 +22,7 @@ import { ViewFuelDialog } from "@/components/fuel/view-fuel-dialog";
 import { DeleteFuelDialog } from "@/components/fuel/delete-fuel-dialog";
 import { PreferencesDialog } from "@/components/fuel/preferences-dialog";
 import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
+import { OdometerHistoryDialog } from "@/components/fuel/odometer-history-dialog";
 import { NotificationSettingsDialog } from "@/components/fuel/notification-settings-dialog";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -56,6 +57,7 @@ export default function FuelPage() {
 
   const [isPrefDialogOpen, setIsPrefDialogOpen] = useState(false);
   const [isNotifDialogOpen, setIsNotifDialogOpen] = useState(false);
+  const [isHistoryDialogOpen, setIsHistoryDialogOpen] = useState(false);
   const [isOdometerDialogOpen, setIsOdometerDialogOpen] = useState(() => {
     if (typeof window !== "undefined") {
       return new URLSearchParams(window.location.search).get("action") === "odometer";
@@ -150,6 +152,7 @@ export default function FuelPage() {
         onOpenPreferences={() => setIsPrefDialogOpen(true)}
         onOpenNotifications={() => setIsNotifDialogOpen(true)}
         onUpdateOdometer={handleOpenOdometerModal}
+        onOpenOdometerHistory={() => setIsHistoryDialogOpen(true)}
       />
 
       {/* Monthly Expenditure Chart */}
@@ -201,6 +204,11 @@ export default function FuelPage() {
         preferences={preferences}
         onSave={handleSaveOdometer}
         isLoading={updateVehicleOdometerMutation.isPending}
+      />
+
+      <OdometerHistoryDialog
+        open={isHistoryDialogOpen}
+        onOpenChange={setIsHistoryDialogOpen}
       />
 
       <ViewFuelDialog

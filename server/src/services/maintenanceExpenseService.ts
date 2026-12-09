@@ -1,6 +1,7 @@
 import { maintenanceExpenseRepository } from "../repositories/maintenanceExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { MaintenanceExpense, IMaintenanceExpense } from "../models/MaintenanceExpense";
+import { appendOdometerSnapshot, resolveSnapshotTimestamp } from "./vehicleService";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
 
 export const createMaintenance = async (userId: string, data: Partial<IMaintenanceExpense>): Promise<IMaintenanceExpense> => {
@@ -34,6 +35,15 @@ export const createMaintenance = async (userId: string, data: Partial<IMaintenan
   });
 
   await vehicleRepository.syncOdometer(created.vehicleId.toString());
+  if (Number(created.odometer || 0) > 0) {
+    await appendOdometerSnapshot({
+      userId,
+      vehicleId: created.vehicleId,
+      odometer: Number(created.odometer),
+      recordedAt: resolveSnapshotTimestamp(created.date),
+      source: "maintenance",
+    });
+  }
 
   return created;
 };

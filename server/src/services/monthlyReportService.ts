@@ -3,6 +3,7 @@ import { User } from "../models/User";
 import { Vehicle } from "../models/Vehicle";
 import { FuelExpense } from "../models/FuelExpense";
 import { MaintenanceExpense } from "../models/MaintenanceExpense";
+import { OdometerLog } from "../models/OdometerLog";
 import { getRideLedgerClientUrl, getRideLedgerLogoUrl, getSmtpCredentials, sendGmailMessage } from "../utils/mailer";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
 import { logger } from "../utils/logger";
@@ -55,6 +56,7 @@ export interface MonthlyAnalytics {
     unitPrice: number;
     totalCost: number;
     economy: number | null;
+    costPerKM: number | null;
   }>;
   maintenanceLogs: Array<{
     date: string;
@@ -113,17 +115,21 @@ export async function gatherMonthlyAnalytics(
   const monthKey = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
   const monthLabel = formatMonthLabel(year, monthIndex);
 
-  const [vehicles, currentFuels, currentMaints] = await Promise.all([
+  const [vehicles, currentFuels, currentMaints, currentOdoLogs] = await Promise.all([
     Vehicle.find({ userId, isDeleted: false })
       .select("_id name licensePlate mileageUnit currentOdometer")
       .lean(),
     FuelExpense.find({ userId, isDeleted: false, date: { $gte: startCurrent, $lt: endCurrent } })
-      .select("vehicleId date stationName odometer distanceTraveled quantity unitPrice totalCost computedEconomy")
+      .select("vehicleId date stationName odometer distanceTraveled quantity unitPrice totalCost computedEconomy costPerKM")
       .sort({ date: 1, odometer: 1 })
       .lean(),
     MaintenanceExpense.find({ userId, isDeleted: false, date: { $gte: startCurrent, $lt: endCurrent } })
       .select("vehicleId date title category odometer cost serviceProvider")
       .sort({ date: 1, odometer: 1 })
+      .lean(),
+    OdometerLog.find({ userId, isDeleted: false, recordedAt: { $gte: startCurrent, $lt: endCurrent } })
+      .select("vehicleId odometer recordedAt")
+      .sort({ recordedAt: 1 })
       .lean(),
   ]);
 
@@ -148,22 +154,30 @@ export async function gatherMonthlyAnalytics(
     const vid = v._id.toString();
     const vFuels = currentFuels.filter((f) => f.vehicleId.toString() === vid);
     const vMaints = currentMaints.filter((m) => m.vehicleId.toString() === vid);
+    const vOdoLogs = currentOdoLogs.filter((o) => o.vehicleId.toString() === vid);
     const vFuelSpend = vFuels.reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
     const vMaintSpend = vMaints.reduce((s, m) => s + (Number(m.cost) || 0), 0);
     const vLiters = vFuels.reduce((s, f) => s + (Number(f.quantity) || 0), 0);
     const vEcons = vFuels.map((f) => Number(f.computedEconomy)).filter((e) => !Number.isNaN(e) && e > 0);
     const vAvgEcon = vEcons.length > 0 ? vEcons.reduce((a, b) => a + b, 0) / vEcons.length : 0;
 
-    const odoReadings = [
-      ...vFuels.map((f) => Number(f.odometer || 0)),
-      ...vMaints.map((m) => Number(m.odometer || 0)),
-    ].filter((o) => o > 0);
+    // Chronological readings (Fuel + Maintenance + OdometerLog) within the target month
+    const chronologicalReadings = [
+      ...vFuels.map((f) => ({ odometer: Number(f.odometer || 0), ts: new Date(f.date).getTime() })),
+      ...vMaints.map((m) => ({ odometer: Number(m.odometer || 0), ts: new Date(m.date).getTime() })),
+      ...vOdoLogs.map((o) => ({ odometer: Number(o.odometer || 0), ts: new Date(o.recordedAt).getTime() })),
+    ]
+      .filter((r) => r.odometer > 0)
+      .sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.odometer - b.odometer));
 
-    const initialOdometer = odoReadings.length > 0 ? Math.min(...odoReadings) : null;
-    const finalOdometer = odoReadings.length > 0 ? Math.max(...odoReadings) : null;
+    const initialOdometer = chronologicalReadings.length > 0 ? chronologicalReadings[0].odometer : null;
+    const finalOdometer =
+      chronologicalReadings.length > 0
+        ? chronologicalReadings[chronologicalReadings.length - 1].odometer
+        : null;
     const distanceCovered =
-      initialOdometer !== null && finalOdometer !== null && finalOdometer >= initialOdometer
-        ? finalOdometer - initialOdometer
+      initialOdometer !== null && finalOdometer !== null
+        ? Math.max(0, finalOdometer - initialOdometer)
         : 0;
 
     return {
@@ -219,6 +233,7 @@ export async function gatherMonthlyAnalytics(
       unitPrice: Number(f.unitPrice || 0),
       totalCost: Number(f.totalCost || 0),
       economy: f.computedEconomy ? Number(f.computedEconomy) : null,
+      costPerKM: f.costPerKM ? Number(f.costPerKM) : null,
     })),
     maintenanceLogs: currentMaints.map((m) => ({
       date: new Date(m.date).toISOString().slice(0, 10),
@@ -411,7 +426,7 @@ export async function generateMonthlyReportPdf(data: MonthlyAnalytics): Promise<
       };
       drawFuelRow(["Date", "Station", "Odometer", "Distance", "Qty (L)", "Rate", "Economy", "Cost/km", "Total"], true);
       for (const f of data.fuelLogs) {
-        const cpk = f.distance > 0 ? `${data.currency} ${(f.totalCost / f.distance).toFixed(1)}` : "—";
+        const cpk = f.costPerKM !== null && f.costPerKM > 0 ? `${data.currency} ${f.costPerKM.toFixed(1)}` : "—";
         drawFuelRow([
           f.date,
           f.station,
@@ -531,7 +546,7 @@ export function buildMonthlyReportEmailHtml(data: MonthlyAnalytics, filename: st
     .map((f) => {
       const distText = f.distance > 0 ? `${Math.round(f.distance).toLocaleString()} km` : "—";
       const ecoText = f.economy !== null && f.economy > 0 ? `${f.economy.toFixed(1)} km/L` : "—";
-      const cpkText = f.distance > 0 ? `${data.currency} ${(f.totalCost / f.distance).toFixed(1)}/km` : "—";
+      const cpkText = f.costPerKM !== null && f.costPerKM > 0 ? `${data.currency} ${f.costPerKM.toFixed(1)}/km` : "—";
       return `
         <tr>
           <td style="padding: 8px 12px; border-bottom: 1px solid #262D3D; color: #CBD5E1; font-size: 12px; white-space: nowrap;">${f.date}</td>
@@ -696,6 +711,43 @@ export function buildMonthlyReportEmailHtml(data: MonthlyAnalytics, filename: st
 </html>`;
 }
 
+async function recordMonthlyBoundarySnapshots(
+  userId: string,
+  year: number,
+  monthIndex: number
+): Promise<void> {
+  const vehicles = await Vehicle.find({ userId, isDeleted: false })
+    .select("_id currentOdometer")
+    .lean();
+
+  const closingDate = new Date(Date.UTC(year, monthIndex + 1, 0, 23, 59, 59, 999));
+  const openingDate = new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0));
+
+  for (const v of vehicles) {
+    const odo = Number(v.currentOdometer || 0);
+    if (odo <= 0) continue;
+
+    for (const recordedAt of [closingDate, openingDate]) {
+      const exists = await OdometerLog.exists({
+        userId,
+        vehicleId: v._id,
+        source: "cron",
+        recordedAt,
+        isDeleted: false,
+      });
+      if (!exists) {
+        await OdometerLog.create({
+          userId,
+          vehicleId: v._id,
+          odometer: odo,
+          recordedAt,
+          source: "cron",
+        });
+      }
+    }
+  }
+}
+
 export async function runMonthlyReportCron(options?: {
   month?: string;
   previewOnly?: boolean;
@@ -721,7 +773,9 @@ export async function runMonthlyReportCron(options?: {
   let sent = 0;
 
   for (const user of users) {
-    const analytics = await gatherMonthlyAnalytics(user._id.toString(), year, monthIndex);
+    const uid = user._id.toString();
+    await recordMonthlyBoundarySnapshots(uid, year, monthIndex);
+    const analytics = await gatherMonthlyAnalytics(uid, year, monthIndex);
     const pdfBuffer = await generateMonthlyReportPdf(analytics);
     const filename = `rideledger-report-${monthKey}.pdf`;
     const html = buildMonthlyReportEmailHtml(analytics, filename);

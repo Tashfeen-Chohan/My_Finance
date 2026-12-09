@@ -1,6 +1,7 @@
 import { fuelExpenseRepository } from "../repositories/fuelExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IFuelExpense } from "../models/FuelExpense";
+import { appendOdometerSnapshot, resolveSnapshotTimestamp } from "./vehicleService";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
 
 /**
@@ -69,8 +70,17 @@ export const createFuelExpense = async (userId: string, data: Partial<IFuelExpen
     });
   }
 
-  // 4. Sync vehicle current odometer
+  // 4. Sync vehicle current odometer & append odometer snapshot
   await vehicleRepository.syncOdometer(vehicleId);
+  if (Number(createdExpense.odometer || 0) > 0) {
+    await appendOdometerSnapshot({
+      userId,
+      vehicleId: createdExpense.vehicleId,
+      odometer: Number(createdExpense.odometer),
+      recordedAt: resolveSnapshotTimestamp(createdExpense.date),
+      source: "fuel",
+    });
+  }
 
   return createdExpense;
 };

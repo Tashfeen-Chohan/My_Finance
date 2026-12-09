@@ -8,6 +8,7 @@ import {
   getFuelGaugeById,
   updateVehicle,
   updateVehicleOdometer,
+  getVehicleOdometerLogs,
   setDefaultVehicle,
   deleteVehicle,
 } from "../controllers/vehicleController";
@@ -45,6 +46,7 @@ router.use(authenticateJwt);
 router.post("/", validateRequest(createVehicleSchema), asyncHandler(createVehicle));
 router.get("/default", asyncHandler(getDefaultVehicle));
 router.get("/:id", validateRequest(vehicleIdParamSchema), asyncHandler(getVehicleById));
+router.get("/:id/odometer-logs", validateRequest(vehicleIdParamSchema), asyncHandler(getVehicleOdometerLogs));
 router.put("/:id", validateRequest(updateVehicleSchema), asyncHandler(updateVehicle));
 router.patch("/:id/default", validateRequest(vehicleIdParamSchema), asyncHandler(setDefaultVehicle));
 router.delete("/:id", validateRequest(vehicleIdParamSchema), asyncHandler(deleteVehicle));

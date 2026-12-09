@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/use-auth-store";
-import { useVehicleStore, DEFAULT_VEHICLE_ID_STORAGE_KEY } from "@/stores/use-vehicle-store";
+import { useVehicleStore, getStoredDefaultVehicleId } from "@/stores/use-vehicle-store";
 import { apiClient, getStoredToken } from "@/services/api-client";
 import {
   DASHBOARD_STATS_KEY,
@@ -36,20 +36,6 @@ async function wakeBackendWithRetry(signal) {
     if (attempt < maxAttempts) {
       await new Promise((r) => setTimeout(r, 1200));
     }
-  }
-}
-
-function getStoredDefaultVehicleId() {
-  const inStore = useVehicleStore.getState().defaultVehicleId;
-  if (inStore) return inStore;
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(DEFAULT_VEHICLE_ID_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed?.state?.defaultVehicleId || null;
-  } catch {
-    return null;
   }
 }
 

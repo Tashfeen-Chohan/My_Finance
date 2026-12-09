@@ -4,6 +4,20 @@ import { apiClient } from "@/services/api-client";
 
 export const DEFAULT_VEHICLE_ID_STORAGE_KEY = "my_finance_default_vehicle_id";
 
+export function getStoredDefaultVehicleId() {
+  const inStore = useVehicleStore.getState().defaultVehicleId;
+  if (inStore) return inStore;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(DEFAULT_VEHICLE_ID_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.state?.defaultVehicleId || null;
+  } catch {
+    return null;
+  }
+}
+
 export const useVehicleStore = create(
   persist(
     (set) => ({

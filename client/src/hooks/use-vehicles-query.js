@@ -1,9 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useVehicleStore } from "@/stores/use-vehicle-store";
 
 export const VEHICLES_QUERY_KEY = ["vehicles"];
 export const DEFAULT_VEHICLE_QUERY_KEY = ["default-vehicle"];
+export const ODOMETER_LOGS_QUERY_KEY = ["vehicle-odometer-logs"];
 
 export function useVehicles() {
   const setDefaultVehicle = useVehicleStore((state) => state.setDefaultVehicle);
@@ -143,6 +144,7 @@ export function useUpdateVehicleOdometer() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
   });
 }
@@ -192,3 +194,24 @@ export function useDeleteVehicle() {
   });
 }
 
+export function useVehicleOdometerLogs(vehicleId, month = null, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...ODOMETER_LOGS_QUERY_KEY, vehicleId, month],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam = 1 }) => {
+      const params = new URLSearchParams({
+        page: String(pageParam),
+        limit: "10",
+      });
+      if (month) params.set("month", month);
+      const res = await apiClient.get(`/vehicles/${vehicleId}/odometer-logs?${params.toString()}`);
+      if (!res.success) {
+        throw new Error(res.error || "Failed to fetch odometer history");
+      }
+      return res.data?.data || { logs: [], total: 0, page: pageParam, limit: 10, hasMore: false };
+    },
+    getNextPageParam: (lastPage) => (lastPage?.hasMore ? lastPage.page + 1 : undefined),
+    enabled: Boolean(vehicleId && enabled),
+    staleTime: 60 * 1000,
+  });
+}

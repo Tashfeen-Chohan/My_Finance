@@ -7,6 +7,7 @@ import {
   getDefaultVehicle as getDefaultVehicleService,
   updateVehicle as updateVehicleService,
   updateVehicleOdometer as updateVehicleOdometerService,
+  getVehicleOdometerLogs as getVehicleOdometerLogsService,
   getVehicleFuelGauge as getVehicleFuelGaugeService,
   setDefaultVehicle as setDefaultVehicleService,
   deleteVehicle as deleteVehicleService,
@@ -57,12 +58,25 @@ export const getFuelGaugeById = async (req: AuthRequest, res: Response): Promise
 
 export const updateVehicleOdometer = async (req: AuthRequest, res: Response): Promise<void> => {
   if (!req.user) throw UnauthorizedError();
+  const isWidget =
+    Boolean(req.headers["x-widget-token"]) ||
+    Boolean(req.headers.authorization?.startsWith("Bearer rlw_"));
   const vehicle = await updateVehicleOdometerService(
     String(req.params.id),
     req.user.id,
-    Number(req.body.currentOdometer)
+    Number(req.body.currentOdometer),
+    isWidget ? "widget" : "web"
   );
   res.json({ success: true, data: vehicle });
+};
+
+export const getVehicleOdometerLogs = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const month = typeof req.query.month === "string" ? req.query.month : undefined;
+  const page = typeof req.query.page === "string" ? Number(req.query.page) : 1;
+  const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : 10;
+  const result = await getVehicleOdometerLogsService(String(req.params.id), req.user.id, month, page, limit);
+  res.json({ success: true, data: result });
 };
 
 export const setDefaultVehicle = async (req: AuthRequest, res: Response): Promise<void> => {

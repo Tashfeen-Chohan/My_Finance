@@ -2,6 +2,7 @@ import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IVehicle } from "../models/Vehicle";
 import { FuelExpense } from "../models/FuelExpense";
 import { MaintenanceExpense } from "../models/MaintenanceExpense";
+import { OdometerLog, OdometerLogSource } from "../models/OdometerLog";
 import { Preference } from "../models/Preference";
 import { DEFAULT_FULL_TANK_DISTANCE, DEFAULT_RESERVE_DISTANCE } from "../constants/preferences";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
@@ -287,10 +288,53 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
   };
 };
 
+export function resolveSnapshotTimestamp(entryDate?: Date | string | null): Date {
+  const now = new Date();
+  if (!entryDate) return now;
+  const parsed = new Date(entryDate);
+  if (Number.isNaN(parsed.getTime())) return now;
+
+  // Date inputs often arrive as midnight UTC ("YYYY-MM-DD"); preserve the calendar date with current time-of-day
+  const sameDay =
+    parsed.getUTCFullYear() === now.getFullYear() &&
+    parsed.getUTCMonth() === now.getMonth() &&
+    parsed.getUTCDate() === now.getDate();
+  if (sameDay) return now;
+
+  return new Date(
+    Date.UTC(
+      parsed.getUTCFullYear(),
+      parsed.getUTCMonth(),
+      parsed.getUTCDate(),
+      now.getUTCHours(),
+      now.getUTCMinutes(),
+      now.getUTCSeconds(),
+      now.getUTCMilliseconds()
+    )
+  );
+}
+
+export async function appendOdometerSnapshot(params: {
+  userId: string;
+  vehicleId: string | IVehicle["_id"];
+  odometer: number;
+  recordedAt?: Date;
+  source: OdometerLogSource;
+}): Promise<void> {
+  await OdometerLog.create({
+    userId: params.userId,
+    vehicleId: params.vehicleId,
+    odometer: params.odometer,
+    recordedAt: params.recordedAt || new Date(),
+    source: params.source,
+  });
+}
+
 export const updateVehicleOdometer = async (
   vehicleId: string,
   userId: string,
-  newOdometer: number
+  newOdometer: number,
+  source: OdometerLogSource = "web"
 ): Promise<IVehicle> => {
   const vehicle = await getVehicleById(vehicleId, userId);
   const { unit, minOdometer, maxOdometer } = await getVehicleOdometerContext(vehicle, userId);
@@ -316,7 +360,61 @@ export const updateVehicleOdometer = async (
     throw NotFoundError("Vehicle failed to update");
   }
 
+  await appendOdometerSnapshot({
+    userId,
+    vehicleId: updated._id,
+    odometer: newOdometer,
+    recordedAt: new Date(),
+    source,
+  });
+
   return updated;
+};
+
+export const getVehicleOdometerLogs = async (
+  vehicleId: string,
+  userId: string,
+  month?: string,
+  page = 1,
+  limit = 10
+) => {
+  await getVehicleById(vehicleId, userId);
+
+  const filter: Record<string, unknown> = { userId, vehicleId, isDeleted: false };
+  if (month) {
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month.trim());
+    if (!match) {
+      throw BadRequestError("Invalid month format. Use YYYY-MM");
+    }
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    filter.recordedAt = {
+      $gte: new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0, 0)),
+      $lt: new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0)),
+    };
+  }
+
+  const safePage = Math.max(1, Math.floor(page) || 1);
+  const safeLimit = Math.min(50, Math.max(1, Math.floor(limit) || 10));
+  const skip = (safePage - 1) * safeLimit;
+
+  const [logs, total] = await Promise.all([
+    OdometerLog.find(filter)
+      .select("_id odometer recordedAt source")
+      .sort({ recordedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(safeLimit)
+      .lean(),
+    OdometerLog.countDocuments(filter),
+  ]);
+
+  return {
+    logs,
+    total,
+    page: safePage,
+    limit: safeLimit,
+    hasMore: skip + logs.length < total,
+  };
 };
 
 export const deleteVehicle = async (vehicleId: string, userId: string): Promise<void> => {
@@ -331,6 +429,7 @@ export const VehicleService = {
   getDefaultVehicle,
   updateVehicle,
   updateVehicleOdometer,
+  getVehicleOdometerLogs,
   getVehicleFuelGauge,
   setDefaultVehicle,
   deleteVehicle,
