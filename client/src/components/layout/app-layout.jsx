@@ -2,13 +2,24 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/use-auth-store";
-import { apiClient } from "@/services/api-client";
+import { useVehicleStore, DEFAULT_VEHICLE_ID_STORAGE_KEY } from "@/stores/use-vehicle-store";
+import { apiClient, getStoredToken } from "@/services/api-client";
+import {
+  DASHBOARD_STATS_KEY,
+  DASHBOARD_RECENT_ACTIVITY_KEY,
+  DASHBOARD_REMINDERS_KEY,
+  DASHBOARD_MONTHLY_KEY,
+} from "@/hooks/use-dashboard-query";
+import { VEHICLES_QUERY_KEY, DEFAULT_VEHICLE_QUERY_KEY } from "@/hooks/use-vehicles-query";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { MobileNav } from "./mobile-nav";
 import { AmbientBackground } from "./ambient-background";
 import { SplashScreen } from "./splash-screen";
+
+const MIN_SPLASH_DURATION_MS = 2800;
 
 async function wakeBackendWithRetry(signal) {
   const maxAttempts = 3;
@@ -28,9 +39,96 @@ async function wakeBackendWithRetry(signal) {
   }
 }
 
+function getStoredDefaultVehicleId() {
+  const inStore = useVehicleStore.getState().defaultVehicleId;
+  if (inStore) return inStore;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(DEFAULT_VEHICLE_ID_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.state?.defaultVehicleId || null;
+  } catch {
+    return null;
+  }
+}
+
+async function prefetchDashboardQueries(queryClient) {
+  try {
+    let vehicleId = getStoredDefaultVehicleId();
+
+    const vehiclesPromise = queryClient.fetchQuery({
+      queryKey: VEHICLES_QUERY_KEY,
+      queryFn: async () => {
+        const res = await apiClient.get("/vehicles");
+        if (!res.success) throw new Error(res.error || "Failed to fetch vehicles");
+        const list = res.data?.data || [];
+        const def = list.find((v) => v.isDefault) || list[0] || null;
+        if (def) {
+          useVehicleStore.getState().setDefaultVehicle(def);
+          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, def);
+        }
+        return list;
+      },
+      staleTime: 5 * 60 * 1000,
+    });
+
+    if (!vehicleId) {
+      const list = await vehiclesPromise;
+      const def = list.find((v) => v.isDefault) || list[0] || null;
+      vehicleId = def?.id || def?._id || null;
+    }
+
+    if (!vehicleId) return;
+
+    await Promise.allSettled([
+      vehiclesPromise,
+      queryClient.prefetchQuery({
+        queryKey: [...DASHBOARD_STATS_KEY, vehicleId],
+        queryFn: async () => {
+          const res = await apiClient.get(`/dashboard/stats?vehicleId=${vehicleId}`);
+          if (!res.success) throw new Error(res.error || "Failed to fetch dashboard stats");
+          return res.data?.data;
+        },
+        staleTime: 5 * 60 * 1000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: [...DASHBOARD_MONTHLY_KEY, vehicleId],
+        queryFn: async () => {
+          const res = await apiClient.get(`/dashboard/monthly-comparison?vehicleId=${vehicleId}`);
+          if (!res.success) throw new Error(res.error || "Failed to fetch monthly comparison");
+          return res.data?.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: [...DASHBOARD_RECENT_ACTIVITY_KEY, vehicleId],
+        queryFn: async () => {
+          const res = await apiClient.get(`/dashboard/recent-activity?vehicleId=${vehicleId}`);
+          if (!res.success) throw new Error(res.error || "Failed to fetch recent activity");
+          return res.data?.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: [...DASHBOARD_REMINDERS_KEY, vehicleId],
+        queryFn: async () => {
+          const res = await apiClient.get(`/dashboard/upcoming-reminders?vehicleId=${vehicleId}`);
+          if (!res.success) throw new Error(res.error || "Failed to fetch upcoming reminders");
+          return res.data?.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      }),
+    ]);
+  } catch {
+    // Non-blocking: DashboardPage hooks will still handle retries if needed
+  }
+}
+
 export function AppLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isAuthenticated, isInitialized, checkAuthSession } = useAuthStore();
   const [isBackendReady, setIsBackendReady] = useState(false);
 
@@ -40,11 +138,25 @@ export function AppLayout({ children }) {
   useEffect(() => {
     const controller = new AbortController();
     const safetyTimer = setTimeout(() => setIsBackendReady(true), 10000);
+    const minSplashTimer = new Promise((resolve) => setTimeout(resolve, MIN_SPLASH_DURATION_MS));
 
-    Promise.allSettled([
+    const hasToken = Boolean(getStoredToken());
+    const tasks = [
       wakeBackendWithRetry(controller.signal),
-      checkAuthSession(),
-    ]).finally(() => {
+      checkAuthSession().then((ok) => {
+        if (ok && !hasToken) {
+          return prefetchDashboardQueries(queryClient);
+        }
+        return undefined;
+      }),
+      minSplashTimer,
+    ];
+
+    if (hasToken) {
+      tasks.push(prefetchDashboardQueries(queryClient));
+    }
+
+    Promise.allSettled(tasks).finally(() => {
       clearTimeout(safetyTimer);
       if (!controller.signal.aborted) {
         setIsBackendReady(true);
@@ -55,7 +167,7 @@ export function AppLayout({ children }) {
       clearTimeout(safetyTimer);
       controller.abort();
     };
-  }, [checkAuthSession]);
+  }, [checkAuthSession, queryClient]);
 
   useEffect(() => {
     if (isInitialized) {
@@ -77,7 +189,7 @@ export function AppLayout({ children }) {
     );
   }
 
-  // Show animated splash screen while waking Vercel backend + DB or verifying initial session
+  // Show animated splash screen while waking backend, verifying session, and prefetching dashboard queries
   if (!isBackendReady || (!isInitialized && !isAuthenticated)) {
     return <SplashScreen />;
   }
@@ -87,9 +199,24 @@ export function AppLayout({ children }) {
     return null;
   }
 
-  // Authenticated layout with navigation, sidebars, and ambient background glow
+  // Authenticated layout with navigation, sidebars, and smooth entrance transition
   return (
-    <div className="bg-background relative flex min-h-screen">
+    <div
+      style={{ animation: "appContentFadeIn 650ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
+      className="bg-background relative flex min-h-screen"
+    >
+      <style>{`
+        @keyframes appContentFadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(6px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
       <AmbientBackground />
       <Sidebar />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">

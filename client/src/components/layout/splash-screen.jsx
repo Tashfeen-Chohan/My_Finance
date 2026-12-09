@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 
 const STATUS_STEPS = [
-  "Starting your garage...",
-  "Syncing vehicles & fuel logs...",
+  "Waking RideLedger engine...",
+  "Syncing vehicles & dashboard...",
   "Almost ready to ride...",
 ];
 
@@ -12,8 +12,8 @@ export function SplashScreen({ statusOverride }) {
   const [stepIndex, setStepIndex] = useState(0);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStepIndex(1), 1600);
-    const t2 = setTimeout(() => setStepIndex(2), 4200);
+    const t1 = setTimeout(() => setStepIndex(1), 800);
+    const t2 = setTimeout(() => setStepIndex(2), 1650);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -26,11 +26,11 @@ export function SplashScreen({ statusOverride }) {
   const cx = 96;
   const cy = 96;
   const r = 56;
-  const polarToCartesian = (angleDeg) => {
+  const polarToCartesian = (angleDeg, radius = r) => {
     const rad = (angleDeg * Math.PI) / 180;
     return {
-      x: (cx + r * Math.cos(rad)).toFixed(2),
-      y: (cy + r * Math.sin(rad)).toFixed(2),
+      x: (cx + radius * Math.cos(rad)).toFixed(2),
+      y: (cy + radius * Math.sin(rad)).toFixed(2),
     };
   };
   const describeArc = (startDeg, endDeg) => {
@@ -40,6 +40,8 @@ export function SplashScreen({ statusOverride }) {
     return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
   };
 
+  const tickAngles = [142, 184.6, 227.3, 270, 312.6, 355.3, 398];
+
   return (
     <div className="bg-background relative flex min-h-screen items-center justify-center overflow-hidden p-6">
       <style>{`
@@ -47,14 +49,14 @@ export function SplashScreen({ statusOverride }) {
           0% {
             transform: rotate(-130deg);
           }
-          38% {
-            transform: rotate(130deg);
+          36% {
+            transform: rotate(128deg);
           }
-          66% {
-            transform: rotate(35deg);
+          62% {
+            transform: rotate(28deg);
           }
           82% {
-            transform: rotate(62deg);
+            transform: rotate(60deg);
           }
           100% {
             transform: rotate(52deg);
@@ -63,35 +65,35 @@ export function SplashScreen({ statusOverride }) {
 
         @keyframes ledBoxWave {
           0%, 100% {
-            background-color: rgba(148, 163, 184, 0.22);
+            background-color: rgba(148, 163, 184, 0.2);
             transform: scaleY(1);
           }
           35% {
             background-color: #14b8a6;
-            transform: scaleY(1.15);
+            transform: scaleY(1.22);
           }
-          55% {
-            background-color: #3b82f6;
-            transform: scaleY(1.1);
+          58% {
+            background-color: #38bdf8;
+            transform: scaleY(1.12);
           }
         }
 
         @keyframes logoEntrance {
           0% {
             opacity: 0;
-            transform: scale(0.9);
+            transform: scale(0.92) translateY(6px);
           }
           100% {
             opacity: 1;
-            transform: scale(1);
+            transform: scale(1) translateY(0);
           }
         }
       `}</style>
 
       <div className="relative z-10 flex flex-col items-center justify-center text-center">
-        {/* Exact RideLedger Logo with Animated Ignition Needle Inside */}
+        {/* RideLedger Logo with Immediate Animated Ignition Needle */}
         <div
-          style={{ animation: "logoEntrance 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards" }}
+          style={{ animation: "logoEntrance 550ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
           className="border-border/80 relative h-28 w-28 overflow-hidden rounded-3xl border shadow-lg"
         >
           <svg
@@ -130,20 +132,37 @@ export function SplashScreen({ statusOverride }) {
               strokeLinecap="round"
             />
 
+            {/* Subtle Dial Tick Marks */}
+            {tickAngles.map((deg) => {
+              const p1 = polarToCartesian(deg, 38);
+              const p2 = polarToCartesian(deg, 43);
+              return (
+                <line
+                  key={deg}
+                  x1={p1.x}
+                  y1={p1.y}
+                  x2={p2.x}
+                  y2={p2.y}
+                  stroke="#475569"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              );
+            })}
+
             {/* Bottom Two Status Pills */}
             <rect x="74" y="128" width="44" height="8" rx="4" fill="#3B82F6" />
             <rect x="82" y="142" width="28" height="7" rx="3.5" fill="#94A3B8" />
 
-            {/* Animated Tapered White Needle + Hollow Hub (rotates from 12 o'clock) */}
+            {/* Animated Tapered White Needle + Hollow Hub (starts immediately on mount) */}
             <g
               style={{
                 transformOrigin: "96px 96px",
-                animation: "logoNeedleIgnition 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                transform: "rotate(-130deg)",
+                animation: "logoNeedleIgnition 2.5s cubic-bezier(0.22, 1, 0.36, 1) 250ms both",
               }}
             >
-              {/* Tapered needle pointing straight up at 0deg */}
-              <polygon points="92,94 96,54 100,94" fill="#F8FAFC" />
-              {/* Center pivot ring */}
+              <polygon points="92,94 96,52 100,94" fill="#F8FAFC" />
               <circle cx="96" cy="96" r="11" fill="#F8FAFC" />
               <circle cx="96" cy="96" r="4.5" fill="#0D1117" />
             </g>
@@ -158,21 +177,23 @@ export function SplashScreen({ statusOverride }) {
           </p>
         </div>
 
-        {/* Segmented LED Boxes Wave Bar + Status */}
+        {/* Segmented LED Wave Bar + Smooth Status */}
         <div className="mt-6 flex flex-col items-center space-y-3">
           <div className="grid w-44 grid-cols-10 gap-1" aria-hidden="true">
             {Array.from({ length: 10 }, (_, idx) => (
               <div
                 key={idx}
                 style={{
-                  animation: `ledBoxWave 1.8s ease-in-out ${idx * 130}ms infinite`,
+                  animation: `ledBoxWave 2s ease-in-out ${200 + idx * 130}ms infinite`,
                 }}
                 className="h-2.5 rounded-[3px]"
               />
             ))}
           </div>
 
-          <p className="text-muted-foreground text-xs font-medium">{statusText}</p>
+          <p className="text-muted-foreground min-h-[16px] text-xs font-medium transition-opacity duration-300">
+            {statusText}
+          </p>
         </div>
       </div>
     </div>

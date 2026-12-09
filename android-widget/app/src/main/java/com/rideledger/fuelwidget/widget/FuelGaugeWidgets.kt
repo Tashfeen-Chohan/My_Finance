@@ -433,7 +433,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                     )
                 }
 
-                Spacer(modifier = GlanceModifier.height(12.dp))
+                Spacer(modifier = GlanceModifier.height(10.dp))
 
                 // 4b. 2 Main Upcoming Reminders: Next Oil Change & Next Service
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
