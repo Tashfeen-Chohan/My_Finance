@@ -80,9 +80,9 @@ export function resolveTargetMonth(monthParam?: string): { year: number; monthIn
     return { year, monthIndex, monthKey: `${year}-${match[2]}` };
   }
 
-  // Default to previous completed month (e.g. on Dec 1st -> November)
-  const now = new Date();
-  const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  // Default to previous completed month in PKT (UTC+5) so 1:00 AM PKT on the 1st resolves cleanly
+  const pktNow = new Date(Date.now() + 5 * 60 * 60 * 1000);
+  const prev = new Date(Date.UTC(pktNow.getUTCFullYear(), pktNow.getUTCMonth() - 1, 1));
   const year = prev.getUTCFullYear();
   const monthIndex = prev.getUTCMonth();
   const monthKey = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
@@ -711,43 +711,6 @@ export function buildMonthlyReportEmailHtml(data: MonthlyAnalytics, filename: st
 </html>`;
 }
 
-async function recordMonthlyBoundarySnapshots(
-  userId: string,
-  year: number,
-  monthIndex: number
-): Promise<void> {
-  const vehicles = await Vehicle.find({ userId, isDeleted: false })
-    .select("_id currentOdometer")
-    .lean();
-
-  const closingDate = new Date(Date.UTC(year, monthIndex + 1, 0, 23, 59, 59, 999));
-  const openingDate = new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0));
-
-  for (const v of vehicles) {
-    const odo = Number(v.currentOdometer || 0);
-    if (odo <= 0) continue;
-
-    for (const recordedAt of [closingDate, openingDate]) {
-      const exists = await OdometerLog.exists({
-        userId,
-        vehicleId: v._id,
-        source: "cron",
-        recordedAt,
-        isDeleted: false,
-      });
-      if (!exists) {
-        await OdometerLog.create({
-          userId,
-          vehicleId: v._id,
-          odometer: odo,
-          recordedAt,
-          source: "cron",
-        });
-      }
-    }
-  }
-}
-
 export async function runMonthlyReportCron(options?: {
   month?: string;
   previewOnly?: boolean;
@@ -773,9 +736,7 @@ export async function runMonthlyReportCron(options?: {
   let sent = 0;
 
   for (const user of users) {
-    const uid = user._id.toString();
-    await recordMonthlyBoundarySnapshots(uid, year, monthIndex);
-    const analytics = await gatherMonthlyAnalytics(uid, year, monthIndex);
+    const analytics = await gatherMonthlyAnalytics(user._id.toString(), year, monthIndex);
     const pdfBuffer = await generateMonthlyReportPdf(analytics);
     const filename = `rideledger-report-${monthKey}.pdf`;
     const html = buildMonthlyReportEmailHtml(analytics, filename);

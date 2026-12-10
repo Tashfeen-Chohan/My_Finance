@@ -1,4 +1,4 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import { AuthRequest } from "../middleware/authMiddleware";
 import {
   createVehicle as createVehicleService,
@@ -8,6 +8,7 @@ import {
   updateVehicle as updateVehicleService,
   updateVehicleOdometer as updateVehicleOdometerService,
   getVehicleOdometerLogs as getVehicleOdometerLogsService,
+  runMonthlyOdometerSnapshotCron as runMonthlyOdometerSnapshotCronService,
   getVehicleFuelGauge as getVehicleFuelGaugeService,
   setDefaultVehicle as setDefaultVehicleService,
   deleteVehicle as deleteVehicleService,
@@ -76,6 +77,12 @@ export const getVehicleOdometerLogs = async (req: AuthRequest, res: Response): P
   const page = typeof req.query.page === "string" ? Number(req.query.page) : 1;
   const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : 10;
   const result = await getVehicleOdometerLogsService(String(req.params.id), req.user.id, month, page, limit);
+  res.json({ success: true, data: result });
+};
+
+export const triggerMonthlyOdometerSnapshotCron = async (req: Request, res: Response): Promise<void> => {
+  const month = typeof req.query.month === "string" ? req.query.month : undefined;
+  const result = await runMonthlyOdometerSnapshotCronService(month);
   res.json({ success: true, data: result });
 };
 

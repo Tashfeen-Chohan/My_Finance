@@ -9,10 +9,12 @@ import {
   updateVehicle,
   updateVehicleOdometer,
   getVehicleOdometerLogs,
+  triggerMonthlyOdometerSnapshotCron,
   setDefaultVehicle,
   deleteVehicle,
 } from "../controllers/vehicleController";
 import { authenticateJwt, authenticateJwtOrWidgetToken } from "../middleware/authMiddleware";
+import { requireCronSecret } from "../middleware/cronMiddleware";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { validateRequest } from "../middleware/validateRequest";
 import {
@@ -23,6 +25,9 @@ import {
 } from "../validations/vehicleValidation";
 
 const router = Router();
+
+// Cron endpoint for monthly odometer boundary snapshots (1:00 AM PKT on 1st of month)
+router.get("/cron/monthly-snapshot", requireCronSecret, asyncHandler(triggerMonthlyOdometerSnapshotCron));
 
 // Endpoints accessible by both web JWT and Android Widget Token
 router.get("/", authenticateJwtOrWidgetToken, asyncHandler(getVehicles));

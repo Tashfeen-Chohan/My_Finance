@@ -1,11 +1,14 @@
 import { vehicleRepository } from "../repositories/vehicleRepository";
-import { IVehicle } from "../models/Vehicle";
+import { User } from "../models/User";
+import { Vehicle, IVehicle } from "../models/Vehicle";
 import { FuelExpense } from "../models/FuelExpense";
 import { MaintenanceExpense } from "../models/MaintenanceExpense";
 import { OdometerLog, OdometerLogSource } from "../models/OdometerLog";
 import { Preference } from "../models/Preference";
 import { DEFAULT_FULL_TANK_DISTANCE, DEFAULT_RESERVE_DISTANCE } from "../constants/preferences";
 import { NotFoundError, BadRequestError } from "../errors/ApiError";
+import { resolveTargetMonth } from "./monthlyReportService";
+import { logger } from "../utils/logger";
 
 export const createVehicle = async (userId: string, data: Partial<IVehicle>): Promise<IVehicle> => {
   if (data.initialOdometer !== undefined && data.currentOdometer !== undefined) {
@@ -415,6 +418,52 @@ export const getVehicleOdometerLogs = async (
     limit: safeLimit,
     hasMore: skip + logs.length < total,
   };
+};
+
+export const runMonthlyOdometerSnapshotCron = async (
+  monthParam?: string
+): Promise<{ monthKey: string; snapshotsCreated: number }> => {
+  const { year, monthIndex, monthKey } = resolveTargetMonth(monthParam);
+  const users = await User.find({ isDeleted: false }).select("_id").lean();
+
+  const closingDate = new Date(Date.UTC(year, monthIndex + 1, 0, 23, 59, 59, 999));
+  const openingDate = new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0));
+
+  let snapshotsCreated = 0;
+
+  for (const user of users) {
+    const vehicles = await Vehicle.find({ userId: user._id, isDeleted: false })
+      .select("_id currentOdometer")
+      .lean();
+
+    for (const v of vehicles) {
+      const odo = Number(v.currentOdometer || 0);
+      if (odo <= 0) continue;
+
+      for (const recordedAt of [closingDate, openingDate]) {
+        const exists = await OdometerLog.exists({
+          userId: user._id,
+          vehicleId: v._id,
+          source: "cron",
+          recordedAt,
+          isDeleted: false,
+        });
+        if (!exists) {
+          await OdometerLog.create({
+            userId: user._id,
+            vehicleId: v._id,
+            odometer: odo,
+            recordedAt,
+            source: "cron",
+          });
+          snapshotsCreated++;
+        }
+      }
+    }
+  }
+
+  logger.info(`[OdometerSnapshotCron] Created ${snapshotsCreated} boundary snapshot(s) for ${monthKey}`);
+  return { monthKey, snapshotsCreated };
 };
 
 export const deleteVehicle = async (vehicleId: string, userId: string): Promise<void> => {
