@@ -12,8 +12,8 @@ export function SplashScreen({ statusOverride }) {
   const [stepIndex, setStepIndex] = useState(0);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStepIndex(1), 800);
-    const t2 = setTimeout(() => setStepIndex(2), 1650);
+    const t1 = setTimeout(() => setStepIndex(1), 600);
+    const t2 = setTimeout(() => setStepIndex(2), 1250);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -93,7 +93,7 @@ export function SplashScreen({ statusOverride }) {
       <div className="relative z-10 flex flex-col items-center justify-center text-center">
         {/* RideLedger Logo with Immediate Animated Ignition Needle */}
         <div
-          style={{ animation: "logoEntrance 550ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
+          style={{ animation: "logoEntrance 380ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
           className="border-border/80 relative h-28 w-28 overflow-hidden rounded-3xl border shadow-lg"
         >
           <svg
@@ -159,7 +159,7 @@ export function SplashScreen({ statusOverride }) {
               style={{
                 transformOrigin: "96px 96px",
                 transform: "rotate(-130deg)",
-                animation: "logoNeedleIgnition 2.5s cubic-bezier(0.22, 1, 0.36, 1) 250ms both",
+                animation: "logoNeedleIgnition 1.65s cubic-bezier(0.22, 1, 0.36, 1) 300ms both",
               }}
             >
               <polygon points="92,94 96,52 100,94" fill="#F8FAFC" />
@@ -184,7 +184,7 @@ export function SplashScreen({ statusOverride }) {
               <div
                 key={idx}
                 style={{
-                  animation: `ledBoxWave 2s ease-in-out ${200 + idx * 130}ms infinite`,
+                  animation: `ledBoxWave 1.4s ease-in-out ${100 + idx * 90}ms infinite`,
                 }}
                 className="h-2.5 rounded-[3px]"
               />

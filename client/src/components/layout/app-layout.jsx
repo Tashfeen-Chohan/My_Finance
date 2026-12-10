@@ -19,7 +19,7 @@ import { MobileNav } from "./mobile-nav";
 import { AmbientBackground } from "./ambient-background";
 import { SplashScreen } from "./splash-screen";
 
-const MIN_SPLASH_DURATION_MS = 2800;
+const MIN_SPLASH_DURATION_MS = 2000;
 
 async function wakeBackendWithRetry(signal) {
   const maxAttempts = 3;
@@ -188,11 +188,19 @@ export function AppLayout({ children }) {
   // Authenticated layout with navigation, sidebars, and smooth entrance transition
   return (
     <div
-      style={{ animation: "appContentFadeIn 650ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
+      style={{ animation: "appShellFadeIn 450ms ease-out both" }}
       className="bg-background relative flex min-h-screen"
     >
       <style>{`
-        @keyframes appContentFadeIn {
+        @keyframes appShellFadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        @keyframes appMainReveal {
           from {
             opacity: 0;
             transform: translateY(6px);
@@ -207,7 +215,12 @@ export function AppLayout({ children }) {
       <Sidebar />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <Header />
-        <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-8">{children}</main>
+        <main
+          style={{ animation: "appMainReveal 650ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
+          className="flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-8"
+        >
+          {children}
+        </main>
       </div>
       <MobileNav />
     </div>
