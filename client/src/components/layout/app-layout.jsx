@@ -19,7 +19,7 @@ import { MobileNav } from "./mobile-nav";
 import { AmbientBackground } from "./ambient-background";
 import { SplashScreen } from "./splash-screen";
 
-const MIN_SPLASH_DURATION_MS = 2000;
+const SPLASH_DURATION_MS = 2000;
 
 async function wakeBackendWithRetry(signal) {
   const maxAttempts = 3;
@@ -116,41 +116,31 @@ export function AppLayout({ children }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { isAuthenticated, isInitialized, checkAuthSession } = useAuthStore();
-  const [isBackendReady, setIsBackendReady] = useState(false);
+  const [isSplashDone, setIsSplashDone] = useState(false);
 
   const isLoginPage = pathname === "/login";
   const isPublicPage = isLoginPage;
 
   useEffect(() => {
     const controller = new AbortController();
-    const safetyTimer = setTimeout(() => setIsBackendReady(true), 10000);
-    const minSplashTimer = new Promise((resolve) => setTimeout(resolve, MIN_SPLASH_DURATION_MS));
+    const splashTimer = setTimeout(() => setIsSplashDone(true), SPLASH_DURATION_MS);
 
     const hasToken = Boolean(getStoredToken());
-    const tasks = [
-      wakeBackendWithRetry(controller.signal),
-      checkAuthSession().then((ok) => {
-        if (ok && !hasToken) {
-          return prefetchDashboardQueries(queryClient);
-        }
-        return undefined;
-      }),
-      minSplashTimer,
-    ];
 
-    if (hasToken) {
-      tasks.push(prefetchDashboardQueries(queryClient));
-    }
-
-    Promise.allSettled(tasks).finally(() => {
-      clearTimeout(safetyTimer);
-      if (!controller.signal.aborted) {
-        setIsBackendReady(true);
+    // Run backend wake, auth check, and dashboard prefetch simultaneously in the background
+    wakeBackendWithRetry(controller.signal);
+    checkAuthSession().then((ok) => {
+      if (ok && !hasToken && !controller.signal.aborted) {
+        prefetchDashboardQueries(queryClient);
       }
     });
 
+    if (hasToken) {
+      prefetchDashboardQueries(queryClient);
+    }
+
     return () => {
-      clearTimeout(safetyTimer);
+      clearTimeout(splashTimer);
       controller.abort();
     };
   }, [checkAuthSession, queryClient]);
@@ -175,8 +165,8 @@ export function AppLayout({ children }) {
     );
   }
 
-  // Show animated splash screen while waking backend, verifying session, and prefetching dashboard queries
-  if (!isBackendReady || (!isInitialized && !isAuthenticated)) {
+  // Show animated splash screen for max 2s while waking backend, verifying session, and prefetching dashboard queries
+  if (!isSplashDone || (!isInitialized && !isAuthenticated)) {
     return <SplashScreen />;
   }
 
