@@ -55,3 +55,45 @@ export const fuelStatsQuerySchema = z.object({
       .refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid vehicle ID"),
   }),
 });
+
+export const fuelMonthlyQuerySchema = z.object({
+  query: z.object({
+    vehicleId: z
+      .string()
+      .trim()
+      .refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid vehicle ID"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(12).default(6),
+  }),
+});
+
+export const fuelLogsQuerySchema = z.object({
+  query: z.object({
+    vehicleId: z
+      .string()
+      .trim()
+      .refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid vehicle ID"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+    search: z.string().trim().max(100).optional(),
+    month: z
+      .union([
+        z.enum(["this_month", "last_3_months"]),
+        z.string().trim().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Invalid month format. Use YYYY-MM"),
+      ])
+      .optional(),
+    sortBy: z
+      .enum([
+        "date",
+        "totalCost",
+        "unitPrice",
+        "quantity",
+        "distanceTraveled",
+        "dailyDistanceDriven",
+        "computedEconomy",
+        "costPerKM",
+      ])
+      .default("date"),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  }),
+});

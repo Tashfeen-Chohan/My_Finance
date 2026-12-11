@@ -7,6 +7,8 @@ import {
   getFuelExpensesByVehicle as getFuelExpensesByVehicleService,
   getFuelExpenseById as getFuelExpenseByIdService,
   getFuelStats as getFuelStatsService,
+  getFuelMonthly as getFuelMonthlyService,
+  getFuelLogs as getFuelLogsService,
   updateFuelExpense as updateFuelExpenseService,
   deleteFuelExpense as deleteFuelExpenseService,
 } from "../services/fuelExpenseService";
@@ -36,6 +38,32 @@ export const getFuelStats = async (req: AuthRequest, res: Response): Promise<voi
   const stats = await getFuelStatsService(req.user.id, vehicleId);
 
   res.json({ success: true, data: stats });
+};
+
+export const getFuelMonthly = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const vehicleId = String(_.get(req, "query.vehicleId"));
+  const page = Number(_.get(req, "query.page"));
+  const limit = Number(_.get(req, "query.limit"));
+  const data = await getFuelMonthlyService(req.user.id, vehicleId, page, limit);
+
+  res.json({ success: true, data });
+};
+
+export const getFuelLogs = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const data = await getFuelLogsService({
+    userId: req.user.id,
+    vehicleId: String(_.get(req, "query.vehicleId")),
+    page: Number(_.get(req, "query.page")),
+    limit: Number(_.get(req, "query.limit")),
+    search: _.get(req, "query.search") as string | undefined,
+    month: _.get(req, "query.month") as string | undefined,
+    sortBy: String(_.get(req, "query.sortBy")),
+    sortOrder: _.get(req, "query.sortOrder") as "asc" | "desc",
+  });
+
+  res.json({ success: true, data });
 };
 
 export const getFuelExpenseById = async (req: AuthRequest, res: Response): Promise<void> => {

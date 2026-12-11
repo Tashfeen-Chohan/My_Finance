@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CardItemSkeleton, KpiCardsSkeleton, MonthlyChartSkeleton } from "./common-skeletons";
+import { CardItemSkeleton, KpiCardsSkeleton } from "./common-skeletons";
 
 export function FuelStatCardsSkeleton({ count = 4 }) {
   return <KpiCardsSkeleton count={count} />;
@@ -25,7 +25,7 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
             <Skeleton className="h-5 w-24 rounded-full shrink-0" />
             <Skeleton className="hidden sm:inline-block h-4 w-20 rounded" />
           </div>
-          <Skeleton className="h-4 w-52 sm:w-64 rounded" />
+          <Skeleton className="h-4 w-52 max-w-full sm:w-64 rounded" />
         </div>
 
         {showActions && (
@@ -71,11 +71,11 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
           </div>
 
           {/* Right Column: Digital LED Fuel Bar & Odometer Targets */}
-          <div className={`lg:col-span-7 space-y-4 ${compactOnMobile ? "hidden sm:block" : ""}`}>
+          <div className={`lg:col-span-7 min-w-0 space-y-4 ${compactOnMobile ? "hidden sm:block" : ""}`}>
             <div className="rounded-xl border border-border/70 bg-secondary/20 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <Skeleton className="h-4 w-36 rounded" />
-                <Skeleton className="h-4 w-28 rounded" />
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Skeleton className="h-4 w-28 sm:w-36 rounded" />
+                <Skeleton className="h-4 w-24 sm:w-28 rounded" />
               </div>
 
               <div className="grid grid-cols-10 gap-1.5">
@@ -113,9 +113,9 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
             </div>
           </div>
 
-          <div className="flex flex-col items-end">
+          <div className="flex flex-col items-end min-w-0">
             <Skeleton className="h-4 w-24 rounded" />
-            <Skeleton className="h-4 w-40 rounded mt-0.5" />
+            <Skeleton className="h-4 w-36 max-w-full sm:w-40 rounded mt-0.5" />
           </div>
         </div>
       </CardContent>
@@ -124,7 +124,37 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
 }
 
 export function FuelMonthlyChartSkeleton() {
-  return <MonthlyChartSkeleton />;
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 space-y-0">
+        <div className="space-y-1.5 min-w-0">
+          <Skeleton className="h-6 w-36 rounded" />
+          <Skeleton className="h-4 w-44 max-w-full rounded" />
+        </div>
+
+        <Skeleton className="h-9 sm:h-9 w-full sm:w-56 rounded-xl shrink-0" />
+      </CardHeader>
+
+      <CardContent className="p-5">
+        <div className="flex h-52 items-end gap-3 sm:gap-6 pt-6 pb-2 px-1 border-b border-border">
+          {[40, 65, 30, 85, 50, 75].map((heightPct, idx) => (
+            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center h-full justify-end">
+              <Skeleton style={{ height: `${heightPct}%` }} className="w-full rounded-t-lg" />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-between gap-2 sm:gap-6 pt-3 px-1">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center space-y-1">
+              <Skeleton className="h-4 w-8 sm:w-12 max-w-full rounded" />
+              <Skeleton className="h-3.5 w-10 sm:w-14 max-w-full rounded" />
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 export function FuelLogsListSkeleton({ count = 4 }) {

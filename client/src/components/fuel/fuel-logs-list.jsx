@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,15 +16,41 @@ import {
   TrendingUp,
   Route,
   ChevronRight,
+  Loader2,
 } from "lucide-react";
 
 export function FuelLogsList({
   expenses = [],
+  totalCount = 0,
   vehicles = [],
   isLoading = false,
+  isFetching = false,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  hasActiveFilters = false,
+  onLoadMore,
   onView,
   onLogFuelRefill,
 }) {
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) {
+          onLoadMore?.();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+
   const getVehicleName = (vehicleId) => {
     const vId = vehicleId?._id || vehicleId;
     const v = vehicles.find((item) => (item.id || item._id) === vId);
@@ -44,12 +71,12 @@ export function FuelLogsList({
           <BadgeSkeleton className="h-6 w-16" />
         ) : (
           <Badge variant="secondary" className="text-xs font-medium tabular-nums shrink-0">
-            {expenses.length} {expenses.length === 1 ? "entry" : "entries"}
+            {totalCount} {totalCount === 1 ? "entry" : "entries"}
           </Badge>
         )}
       </CardHeader>
 
-      <CardContent className="p-3 sm:p-6 bg-secondary/15 dark:bg-black/25">
+      <CardContent className={`p-3 sm:p-6 bg-secondary/15 dark:bg-black/25 transition-opacity ${isFetching && !isFetchingNextPage ? "opacity-65" : "opacity-100"}`}>
         {isLoading ? (
           <FuelLogsListSkeleton />
         ) : expenses.length > 0 ? (
@@ -287,20 +314,35 @@ export function FuelLogsList({
                 </div>
               );
             })}
+
+            <div ref={loadMoreRef} className="pt-1">
+              {isFetchingNextPage && (
+                <div className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin text-teal-500" />
+                  <span>Loading more refills...</span>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="p-10 text-center">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-muted-foreground mb-3">
               <Fuel className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-semibold text-foreground">No fuel refills logged</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              {hasActiveFilters ? "No matching fuel refills" : "No fuel refills logged"}
+            </h3>
             <p className="text-muted-foreground text-xs sm:text-sm max-w-sm mx-auto mt-1 mb-5">
-              Start logging fuel refills to track mileage and cost per kilometer.
+              {hasActiveFilters
+                ? "Try adjusting your search query or selected month filter."
+                : "Start logging fuel refills to track mileage and cost per kilometer."}
             </p>
-            <Button onClick={onLogFuelRefill} size="sm" className="gap-1.5 font-medium">
-              <Plus className="h-4 w-4" />
-              Log First Fuel Refill
-            </Button>
+            {!hasActiveFilters && (
+              <Button onClick={onLogFuelRefill} size="sm" className="gap-1.5 font-medium">
+                <Plus className="h-4 w-4" />
+                Log First Fuel Refill
+              </Button>
+            )}
           </div>
         )}
       </CardContent>

@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
-import { filterFuelExpenses, sortFuelExpenses } from "@/utils/fuel-utils";
-import { useVehicles, useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
+import React, { useState, useMemo, useEffect } from "react";
+import debounce from "lodash/debounce";
+import flatMap from "lodash/flatMap";
+import get from "lodash/get";
+import { useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 import {
-  useFuelExpenses,
   useFuelStats,
   useFuelGauge,
+  useFuelMonthly,
+  useInfiniteFuelLogs,
   useAddFuelExpense,
   useUpdateFuelExpense,
   useDeleteFuelExpense,
@@ -28,22 +31,64 @@ import { NotificationSettingsDialog } from "@/components/fuel/notification-setti
 import { useToast } from "@/components/ui/use-toast";
 
 export default function FuelPage() {
-  const [timeRangeFilter, setTimeRangeFilter] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortField, setSortField] = useState("date");
   const [sortOrder, setSortOrder] = useState("desc");
+  const [monthlyPage, setMonthlyPage] = useState(1);
 
-  const { defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
+  const debouncedSetSearch = useMemo(
+    () => debounce((value) => setDebouncedSearch(value), 300),
+    []
+  );
+
+  useEffect(() => {
+    return () => debouncedSetSearch.cancel();
+  }, [debouncedSetSearch]);
+
+  const handleSearchChange = (value) => {
+    setSearchQuery(value);
+    debouncedSetSearch(value);
+  };
+
+  const { defaultVehicle, defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
   const { data: fuelStats, isLoading: isStatsLoading } = useFuelStats(defaultVehicleId);
   const { data: fuelGauge, isLoading: isGaugeLoading } = useFuelGauge(defaultVehicleId);
+  const {
+    data: fuelMonthly,
+    isLoading: isMonthlyLoading,
+    isFetching: isMonthlyFetching,
+  } = useFuelMonthly({ vehicleId: defaultVehicleId, page: monthlyPage, limit: 6 });
+  const {
+    data: fuelLogsData,
+    isLoading: isLogsLoading,
+    isFetching: isLogsFetching,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteFuelLogs({
+    vehicleId: defaultVehicleId,
+    search: debouncedSearch,
+    month: monthFilter,
+    sortBy: sortField,
+    sortOrder,
+    limit: 10,
+  });
 
-  const { data: vehicles = [], isLoading: isVehiclesLoading } = useVehicles();
-  const { data: fuelExpenses = [], isLoading: isExpensesLoading } = useFuelExpenses(null);
   const updatePreferencesMutation = useUpdatePreferences();
 
-  const isLoading = isExpensesLoading || isVehiclesLoading;
-  const statsLoading = (!defaultVehicleId && isDefaultVehicleLoading) || isStatsLoading;
-  const gaugeLoading = (!defaultVehicleId && isDefaultVehicleLoading) || isGaugeLoading;
+  const waitingForVehicle = !defaultVehicleId && isDefaultVehicleLoading;
+  const statsLoading = waitingForVehicle || isStatsLoading;
+  const gaugeLoading = waitingForVehicle || isGaugeLoading;
+  const monthlyLoading = waitingForVehicle || isMonthlyLoading;
+  const logsLoading = waitingForVehicle || isLogsLoading;
+
+  const fuelLogs = flatMap(get(fuelLogsData, "pages", []), (page) => get(page, "logs", []));
+  const totalLogsCount = get(fuelLogsData, "pages[0].pagination.total", 0);
+  const activeVehicles = defaultVehicle
+    ? [{ ...defaultVehicle, currentOdometer: get(fuelGauge, "currentOdometer", 0) }]
+    : [];
 
   const addFuelMutation = useAddFuelExpense();
   const updateFuelMutation = useUpdateFuelExpense();
@@ -134,10 +179,6 @@ export default function FuelPage() {
     }
   };
 
-  // Filter & sort fuel expenses via fuel-utils helpers
-  const filteredExpenses = filterFuelExpenses(fuelExpenses, searchQuery, timeRangeFilter);
-  const sortedExpenses = sortFuelExpenses(filteredExpenses, sortField, sortOrder);
-
   return (
     <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8 pb-12">
       {/* Header Banner */}
@@ -157,14 +198,19 @@ export default function FuelPage() {
       />
 
       {/* Monthly Expenditure Chart */}
-      <FuelMonthlyChart fuelExpenses={filteredExpenses} isLoading={isLoading} />
+      <FuelMonthlyChart
+        data={fuelMonthly}
+        isLoading={monthlyLoading}
+        isFetching={isMonthlyFetching}
+        onPageChange={setMonthlyPage}
+      />
 
       {/* Filter and Search Bar */}
       <FuelFilters
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        timeRangeFilter={timeRangeFilter}
-        onTimeRangeChange={setTimeRangeFilter}
+        onSearchChange={handleSearchChange}
+        monthFilter={monthFilter}
+        onMonthChange={setMonthFilter}
         sortField={sortField}
         onSortFieldChange={setSortField}
         sortOrder={sortOrder}
@@ -173,12 +219,16 @@ export default function FuelPage() {
 
       {/* Refill Logs History */}
       <FuelLogsList
-        expenses={sortedExpenses}
-        vehicles={vehicles}
-        isLoading={isLoading}
+        expenses={fuelLogs}
+        totalCount={totalLogsCount}
+        vehicles={activeVehicles}
+        isLoading={logsLoading}
+        isFetching={isLogsFetching}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        hasActiveFilters={Boolean(debouncedSearch || monthFilter)}
+        onLoadMore={fetchNextPage}
         onView={handleOpenViewModal}
-        onEdit={handleOpenEditModal}
-        onDelete={handleOpenDeleteModal}
         onLogFuelRefill={handleOpenAddModal}
       />
 
@@ -213,7 +263,7 @@ export default function FuelPage() {
         open={isViewDialogOpen}
         onOpenChange={setIsViewDialogOpen}
         expense={expenseToView}
-        vehicles={vehicles}
+        vehicles={activeVehicles}
         onEdit={handleOpenEditModal}
         onDelete={handleOpenDeleteModal}
       />
@@ -222,7 +272,7 @@ export default function FuelPage() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         expenseToEdit={expenseToEdit}
-        vehicles={vehicles}
+        vehicles={activeVehicles}
         onSubmit={handleSubmitExpense}
       />
 

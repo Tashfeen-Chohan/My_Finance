@@ -4,6 +4,8 @@ import {
   getAllFuelExpenses,
   getFuelExpensesByVehicle,
   getFuelStats,
+  getFuelMonthly,
+  getFuelLogs,
   getFuelExpenseById,
   updateFuelExpense,
   deleteFuelExpense,
@@ -16,6 +18,8 @@ import {
   updateFuelExpenseSchema,
   expenseIdParamSchema,
   fuelStatsQuerySchema,
+  fuelMonthlyQuerySchema,
+  fuelLogsQuerySchema,
 } from "../validations/fuelExpenseValidation";
 
 const router = Router();
@@ -25,6 +29,8 @@ router.use(authenticateJwt);
 router.post("/", validateRequest(createFuelExpenseSchema), asyncHandler(createFuelExpense));
 router.get("/", asyncHandler(getAllFuelExpenses));
 router.get("/stats", validateRequest(fuelStatsQuerySchema), asyncHandler(getFuelStats));
+router.get("/monthly", validateRequest(fuelMonthlyQuerySchema), asyncHandler(getFuelMonthly));
+router.get("/logs", validateRequest(fuelLogsQuerySchema), asyncHandler(getFuelLogs));
 router.get("/vehicle/:vehicleId", asyncHandler(getFuelExpensesByVehicle));
 router.get("/:id", validateRequest(expenseIdParamSchema), asyncHandler(getFuelExpenseById));
 router.put("/:id", validateRequest(updateFuelExpenseSchema), asyncHandler(updateFuelExpense));

@@ -5,7 +5,30 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const Select = ({ modal = false, ...props }) => <SelectPrimitive.Root modal={modal} {...props} />;
+const Select = ({ modal = false, open, defaultOpen = false, onOpenChange, ...props }) => {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const lastClosedAtRef = React.useRef(0);
+  const isControlled = open !== undefined;
+  const currentOpen = isControlled ? open : uncontrolledOpen;
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen) => {
+      if (!nextOpen) {
+        lastClosedAtRef.current = Date.now();
+      } else if (Date.now() - lastClosedAtRef.current < 350) {
+        return;
+      }
+
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+      onOpenChange?.(nextOpen);
+    },
+    [isControlled, onOpenChange]
+  );
+
+  return <SelectPrimitive.Root modal={modal} open={currentOpen} onOpenChange={handleOpenChange} {...props} />;
+};
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 
@@ -13,14 +36,14 @@ const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) 
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-12 min-h-[48px] w-full touch-manipulation items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      "group border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-12 min-h-[48px] w-full touch-manipulation items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-50 transition-transform duration-200 group-data-[state=open]:rotate-180" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));

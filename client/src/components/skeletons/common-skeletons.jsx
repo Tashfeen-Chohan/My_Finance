@@ -64,21 +64,21 @@ export function MonthlyChartSkeleton() {
   return (
     <Card className="overflow-hidden">
       <CardHeader className="p-5 pb-4 border-b border-border">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-5 w-48 rounded" />
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <Skeleton className="h-5 w-40 max-w-full sm:w-48 rounded" />
             </div>
           </div>
-          <Skeleton className="h-7 w-32 rounded-xl shrink-0" />
+          <Skeleton className="h-7 w-24 sm:w-32 rounded-xl shrink-0" />
         </div>
       </CardHeader>
 
       <CardContent className="p-4 sm:p-6 space-y-4">
         <div className="flex h-56 items-end gap-3 sm:gap-6 pt-6 pb-2 px-2 border-b border-border/40">
           {[40, 65, 30, 85, 50, 75].map((heightPct, idx) => (
-            <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end">
+            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center h-full justify-end">
               <Skeleton
                 style={{ height: `${heightPct}%` }}
                 className="w-full rounded-t-lg"
@@ -87,11 +87,11 @@ export function MonthlyChartSkeleton() {
           ))}
         </div>
 
-        <div className="flex justify-between gap-3 sm:gap-6 pt-3 px-2">
+        <div className="flex justify-between gap-2 sm:gap-6 pt-3 px-2">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="flex-1 flex flex-col items-center space-y-1">
-              <Skeleton className="h-3 w-10 rounded" />
-              <Skeleton className="h-3.5 w-14 rounded" />
+            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center space-y-1">
+              <Skeleton className="h-3 w-full max-w-10 rounded" />
+              <Skeleton className="h-3.5 w-full max-w-12 rounded" />
             </div>
           ))}
         </div>

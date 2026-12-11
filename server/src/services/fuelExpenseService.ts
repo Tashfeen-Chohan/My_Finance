@@ -1,6 +1,9 @@
 import {
   fuelExpenseRepository,
   FuelStatsResult,
+  FuelMonthlyResult,
+  FuelLogsQueryParams,
+  FuelLogsResult,
 } from "../repositories/fuelExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IFuelExpense } from "../models/FuelExpense";
@@ -203,12 +206,27 @@ export const getFuelStats = async (userId: string, vehicleId: string): Promise<F
   return await fuelExpenseRepository.aggregateFuelStats(userId, vehicleId);
 };
 
+export const getFuelMonthly = async (
+  userId: string,
+  vehicleId: string,
+  page: number,
+  limit: number
+): Promise<FuelMonthlyResult> => {
+  return await fuelExpenseRepository.aggregateMonthlyFuel(userId, vehicleId, page, limit);
+};
+
+export const getFuelLogs = async (params: FuelLogsQueryParams): Promise<FuelLogsResult> => {
+  return await fuelExpenseRepository.findPaginatedFuelLogs(params);
+};
+
 export const FuelExpenseService = {
   createFuelExpense,
   getUserFuelExpenses,
   getFuelExpensesByVehicle,
   getFuelExpenseById,
   getFuelStats,
+  getFuelMonthly,
+  getFuelLogs,
   updateFuelExpense,
   deleteFuelExpense,
 };
