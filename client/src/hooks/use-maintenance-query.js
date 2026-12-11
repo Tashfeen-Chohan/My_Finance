@@ -53,6 +53,7 @@ export function useAddMaintenance() {
       queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -75,6 +76,7 @@ export function useUpdateMaintenance() {
       queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -97,6 +99,7 @@ export function useDeleteMaintenance() {
       queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }

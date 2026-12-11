@@ -1,3 +1,4 @@
+import _ from "lodash";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { User } from "../models/User";
 import { Vehicle, IVehicle } from "../models/Vehicle";
@@ -201,6 +202,92 @@ async function getVehicleUpcomingWidgetReminders(
   return { nextOilChange, nextService };
 }
 
+export interface FuelGaugeInput {
+  vehicle: Pick<IVehicle, "_id" | "name" | "mileageUnit" | "currentOdometer">;
+  latestFullTank: { odometer?: number; date?: Date; stationName?: string } | null;
+  fullTankDistance: number;
+  reserveDistance: number;
+  minOdometer?: number;
+  maxOdometer?: number;
+}
+
+export function buildFuelGaugeData({
+  vehicle,
+  latestFullTank,
+  fullTankDistance,
+  reserveDistance,
+  minOdometer = 0,
+  maxOdometer = 0,
+}: FuelGaugeInput) {
+  const vehicleId = vehicle._id.toString();
+  const unit = _.get(vehicle, "mileageUnit", "km");
+  const vehicleOdometer = Number(_.get(vehicle, "currentOdometer", 0));
+
+  if (!latestFullTank) {
+    return {
+      vehicleId,
+      vehicleName: vehicle.name,
+      unit,
+      hasFullTankRefill: false,
+      currentOdometer: vehicleOdometer,
+      minOdometer,
+      maxOdometer,
+      refillOdometer: vehicleOdometer,
+      refillDate: null,
+      stationName: null,
+      fullTankDistance,
+      reserveDistance,
+      kmDriven: 0,
+      kmToReserve: 0,
+      kmRemaining: 0,
+      fuelPercent: 0,
+      expectedReserveOdometer: vehicleOdometer,
+      expectedEmptyOdometer: vehicleOdometer,
+      status: "no_refill" as const,
+      statusLabel: "No Full Tank Refill",
+    };
+  }
+
+  const refillOdometer = Number(_.get(latestFullTank, "odometer", 0));
+  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
+  const reserveTriggerDistance = Math.max(1, fullTankDistance - reserveDistance);
+  const expectedReserveOdometer = refillOdometer + reserveTriggerDistance;
+  const expectedEmptyOdometer = refillOdometer + fullTankDistance;
+
+  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
+  const kmRemaining = Math.max(0, fullTankDistance - kmDriven);
+  const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
+  const fuelPercent = Math.max(0, Math.min(100, Math.round((kmRemaining / fullTankDistance) * 100)));
+
+  const isEmpty = kmRemaining <= 0;
+  const isReserve = !isEmpty && kmRemaining <= reserveDistance;
+  const status = isEmpty ? ("empty" as const) : isReserve ? ("reserve" as const) : ("healthy" as const);
+  const statusLabel = isEmpty ? "Empty / Refill Now" : isReserve ? "Reserve Zone" : "Healthy Range";
+
+  return {
+    vehicleId,
+    vehicleName: vehicle.name,
+    unit,
+    hasFullTankRefill: true,
+    currentOdometer: liveOdometer,
+    minOdometer,
+    maxOdometer,
+    refillOdometer,
+    refillDate: _.get(latestFullTank, "date", null),
+    stationName: _.get(latestFullTank, "stationName", null),
+    fullTankDistance,
+    reserveDistance,
+    kmDriven,
+    kmToReserve,
+    kmRemaining,
+    fuelPercent,
+    expectedReserveOdometer,
+    expectedEmptyOdometer,
+    status,
+    statusLabel,
+  };
+}
+
 export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: string) => {
   const vehicle =
     vehicleIdOrDefault === "default"
@@ -212,81 +299,23 @@ export const getVehicleFuelGauge = async (vehicleIdOrDefault: string, userId: st
   }
 
   const ctx = await getVehicleOdometerContext(vehicle, userId);
-  const vehicleOdometer = Number(vehicle.currentOdometer || 0);
+  const gauge = buildFuelGaugeData({
+    vehicle,
+    latestFullTank: ctx.latestFullTank,
+    fullTankDistance: ctx.fullTankDistance,
+    reserveDistance: ctx.reserveDistance,
+    minOdometer: ctx.minOdometer,
+    maxOdometer: ctx.maxOdometer,
+  });
 
-  if (!ctx.latestFullTank) {
-    const upcomingReminders = await getVehicleUpcomingWidgetReminders(
-      vehicle._id.toString(),
-      userId,
-      vehicleOdometer
-    );
-    return {
-      vehicleId: vehicle._id.toString(),
-      vehicleName: vehicle.name,
-      unit: ctx.unit,
-      hasFullTankRefill: false,
-      currentOdometer: vehicleOdometer,
-      minOdometer: ctx.minOdometer,
-      maxOdometer: ctx.maxOdometer,
-      refillOdometer: vehicleOdometer,
-      refillDate: null,
-      stationName: null,
-      fullTankDistance: ctx.fullTankDistance,
-      reserveDistance: ctx.reserveDistance,
-      kmDriven: 0,
-      kmToReserve: 0,
-      kmRemaining: 0,
-      fuelPercent: 0,
-      expectedReserveOdometer: vehicleOdometer,
-      expectedEmptyOdometer: vehicleOdometer,
-      status: "no_refill" as const,
-      statusLabel: "No Full Tank Refill",
-      upcomingReminders,
-    };
-  }
-
-  const refillOdometer = Number(ctx.latestFullTank.odometer || 0);
-  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
-  const reserveTriggerDistance = Math.max(1, ctx.fullTankDistance - ctx.reserveDistance);
-  const expectedReserveOdometer = refillOdometer + reserveTriggerDistance;
-  const expectedEmptyOdometer = refillOdometer + ctx.fullTankDistance;
-
-  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
-  const kmRemaining = Math.max(0, ctx.fullTankDistance - kmDriven);
-  const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
-  const fuelPercent = Math.max(0, Math.min(100, Math.round((kmRemaining / ctx.fullTankDistance) * 100)));
-
-  const isEmpty = kmRemaining <= 0;
-  const isReserve = !isEmpty && kmRemaining <= ctx.reserveDistance;
-  const status = isEmpty ? ("empty" as const) : isReserve ? ("reserve" as const) : ("healthy" as const);
-  const statusLabel = isEmpty ? "Empty / Refill Now" : isReserve ? "Reserve Zone" : "Healthy Range";
   const upcomingReminders = await getVehicleUpcomingWidgetReminders(
-    vehicle._id.toString(),
+    gauge.vehicleId,
     userId,
-    liveOdometer
+    gauge.currentOdometer
   );
 
   return {
-    vehicleId: vehicle._id.toString(),
-    vehicleName: vehicle.name,
-    unit: ctx.unit,
-    hasFullTankRefill: true,
-    currentOdometer: liveOdometer,
-    minOdometer: ctx.minOdometer,
-    maxOdometer: ctx.maxOdometer,
-    refillOdometer,
-    refillDate: ctx.latestFullTank.date || null,
-    stationName: ctx.latestFullTank.stationName || null,
-    fullTankDistance: ctx.fullTankDistance,
-    reserveDistance: ctx.reserveDistance,
-    kmDriven,
-    kmToReserve,
-    kmRemaining,
-    fuelPercent,
-    expectedReserveOdometer,
-    expectedEmptyOdometer,
-    status,
-    statusLabel,
+    ...gauge,
     upcomingReminders,
   };
 };

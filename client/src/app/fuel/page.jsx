@@ -2,18 +2,19 @@
 
 import React, { useState } from "react";
 import { filterFuelExpenses, sortFuelExpenses } from "@/utils/fuel-utils";
-import { useVehicles, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
+import { useVehicles, useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 import {
   useFuelExpenses,
+  useFuelStats,
+  useFuelGauge,
   useAddFuelExpense,
   useUpdateFuelExpense,
   useDeleteFuelExpense,
 } from "@/hooks/use-fuel-query";
-import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences-query";
-import { DEFAULT_PREFERENCES } from "@/constants/preferences";
+import { useUpdatePreferences } from "@/hooks/use-preferences-query";
 import { FuelHeader } from "@/components/fuel/fuel-header";
 import { FuelStatCards } from "@/components/fuel/fuel-stat-cards";
-import { FuelReminderCard } from "@/components/fuel/fuel-reminder-card";
+import { LiveFuelGauge } from "@/components/fuel/live-fuel-gauge";
 import { FuelMonthlyChart } from "@/components/fuel/fuel-monthly-chart";
 import { FuelFilters } from "@/components/fuel/fuel-filters";
 import { FuelLogsList } from "@/components/fuel/fuel-logs-list";
@@ -32,12 +33,17 @@ export default function FuelPage() {
   const [sortField, setSortField] = useState("date");
   const [sortOrder, setSortOrder] = useState("desc");
 
+  const { defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
+  const { data: fuelStats, isLoading: isStatsLoading } = useFuelStats(defaultVehicleId);
+  const { data: fuelGauge, isLoading: isGaugeLoading } = useFuelGauge(defaultVehicleId);
+
   const { data: vehicles = [], isLoading: isVehiclesLoading } = useVehicles();
   const { data: fuelExpenses = [], isLoading: isExpensesLoading } = useFuelExpenses(null);
-  const { data: preferences = DEFAULT_PREFERENCES } = usePreferences();
   const updatePreferencesMutation = useUpdatePreferences();
 
   const isLoading = isExpensesLoading || isVehiclesLoading;
+  const statsLoading = (!defaultVehicleId && isDefaultVehicleLoading) || isStatsLoading;
+  const gaugeLoading = (!defaultVehicleId && isDefaultVehicleLoading) || isGaugeLoading;
 
   const addFuelMutation = useAddFuelExpense();
   const updateFuelMutation = useUpdateFuelExpense();
@@ -64,7 +70,9 @@ export default function FuelPage() {
     }
     return false;
   });
-  const [vehicleForOdometer, setVehicleForOdometer] = useState(null);
+  const handleOpenOdometerModal = () => {
+    setIsOdometerDialogOpen(true);
+  };
 
   const handleOpenViewModal = (expense) => {
     setExpenseToView(expense);
@@ -88,11 +96,6 @@ export default function FuelPage() {
 
   const handleSavePreferences = async (newPrefs) => {
     await updatePreferencesMutation.mutateAsync(newPrefs);
-  };
-
-  const handleOpenOdometerModal = (vehicle) => {
-    setVehicleForOdometer(vehicle || null);
-    setIsOdometerDialogOpen(true);
   };
 
   const handleSaveOdometer = async ({ id, currentOdometer }) => {
@@ -141,14 +144,12 @@ export default function FuelPage() {
       <FuelHeader onLogFuelRefill={handleOpenAddModal} />
 
       {/* KPI Stat Cards */}
-      <FuelStatCards fuelExpenses={filteredExpenses} isLoading={isLoading} />
+      <FuelStatCards stats={fuelStats} isLoading={statsLoading} />
 
       {/* Real-Time Fuel Gauge & Range Card */}
-      <FuelReminderCard
-        expenses={fuelExpenses}
-        vehicles={vehicles}
-        preferences={preferences}
-        isLoading={isLoading}
+      <LiveFuelGauge
+        gauge={fuelGauge}
+        isLoading={gaugeLoading}
         onOpenPreferences={() => setIsPrefDialogOpen(true)}
         onOpenNotifications={() => setIsNotifDialogOpen(true)}
         onUpdateOdometer={handleOpenOdometerModal}
@@ -185,7 +186,7 @@ export default function FuelPage() {
       <PreferencesDialog
         open={isPrefDialogOpen}
         onOpenChange={setIsPrefDialogOpen}
-        preferences={preferences}
+        preferences={fuelGauge}
         onSave={handleSavePreferences}
         isLoading={updatePreferencesMutation.isPending}
       />
@@ -198,10 +199,7 @@ export default function FuelPage() {
       <UpdateOdometerDialog
         open={isOdometerDialogOpen}
         onOpenChange={setIsOdometerDialogOpen}
-        vehicles={vehicles}
-        initialVehicle={vehicleForOdometer}
-        fuelExpenses={fuelExpenses}
-        preferences={preferences}
+        gauge={fuelGauge}
         onSave={handleSaveOdometer}
         isLoading={updateVehicleOdometerMutation.isPending}
       />

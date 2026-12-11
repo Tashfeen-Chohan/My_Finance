@@ -1,12 +1,39 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import get from "lodash/get";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Bell, Fuel, Gauge, History, Navigation, Settings2 } from "lucide-react";
-import { DEFAULT_PREFERENCES } from "@/constants/preferences";
-import { FuelReminderCardSkeleton } from "@/components/skeletons";
+import { LiveFuelGaugeSkeleton } from "@/components/skeletons";
+
+const STATUS_STYLE_MAP = {
+  empty: {
+    label: "Empty / Refill Now",
+    badgeClass: "bg-destructive/15 text-destructive border-destructive/30",
+    strokeColor: "stroke-destructive",
+    textColor: "text-destructive",
+    barColor: "bg-destructive",
+    glowColor: "drop-shadow-[0_0_8px_rgba(239,68,68,0.45)]",
+  },
+  reserve: {
+    label: "Reserve Zone",
+    badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    strokeColor: "stroke-amber-500",
+    textColor: "text-amber-600 dark:text-amber-400",
+    barColor: "bg-amber-500",
+    glowColor: "drop-shadow-[0_0_8px_rgba(245,158,11,0.45)]",
+  },
+  healthy: {
+    label: "Healthy Range",
+    badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30",
+    strokeColor: "stroke-teal-500",
+    textColor: "text-teal-600 dark:text-teal-400",
+    barColor: "bg-teal-500",
+    glowColor: "drop-shadow-[0_0_8px_rgba(20,184,166,0.4)]",
+  },
+};
 
 function formatRefillAge(dateValue, nowMs) {
   if (!dateValue) return "—";
@@ -18,10 +45,8 @@ function formatRefillAge(dateValue, nowMs) {
   return `${diffDays}d ago`;
 }
 
-export function FuelReminderCard({
-  expenses = [],
-  vehicles = [],
-  preferences = DEFAULT_PREFERENCES,
+export function LiveFuelGauge({
+  gauge = null,
   isLoading = false,
   compactOnMobile = false,
   onOpenPreferences,
@@ -35,26 +60,9 @@ export function FuelReminderCard({
   const gaugeRef = useRef(null);
   const animatedPercentRef = useRef(0);
 
-  const latestRefill = expenses.find((item) => !item.isLocked && item.isFullTank);
-  const activeVehicle = latestRefill
-    ? vehicles.find((v) => (v.id || v._id) === latestRefill.vehicleId) ||
-      vehicles.find((v) => v.isDefault) ||
-      vehicles[0] ||
-      null
-    : null;
-
-  const fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
-  const reserveDistance = Number(preferences?.reserveDistance) || DEFAULT_PREFERENCES.reserveDistance;
-  const refillOdometer = Number(latestRefill?.odometer || 0);
-  const vehicleOdometer = Number(activeVehicle?.currentOdometer ?? refillOdometer);
-  const liveOdometer = Math.max(refillOdometer, vehicleOdometer);
-  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
-  const kmRemaining = Math.max(0, fullTankDistance - kmDriven);
-  const fuelPercent = latestRefill
-    ? Math.max(0, Math.min(100, Math.round((kmRemaining / fullTankDistance) * 100)))
-    : 0;
-
-  const isReadyToObserve = !isLoading && Boolean(latestRefill);
+  const hasFullTankRefill = Boolean(get(gauge, "hasFullTankRefill"));
+  const fuelPercent = get(gauge, "fuelPercent", 0);
+  const isReadyToObserve = !isLoading && hasFullTankRefill;
 
   useEffect(() => {
     if (!isReadyToObserve || hasEntered) return;
@@ -107,11 +115,15 @@ export function FuelReminderCard({
     return () => cancelAnimationFrame(rafId);
   }, [hasEntered, isReadyToObserve, fuelPercent]);
 
+  const showActions = Boolean(
+    onUpdateOdometer || onOpenOdometerHistory || onOpenPreferences || onOpenNotifications
+  );
+
   if (isLoading) {
-    return <FuelReminderCardSkeleton />;
+    return <LiveFuelGaugeSkeleton compactOnMobile={compactOnMobile} showActions={showActions} />;
   }
 
-  if (!latestRefill) {
+  if (!hasFullTankRefill) {
     return (
       <Card>
         <CardContent className="p-6 text-center">
@@ -122,53 +134,38 @@ export function FuelReminderCard({
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-4">
             Log an unlocked Full Tank refill with an odometer reading to activate your real-time fuel gauge and reserve alerts.
           </p>
-          <Button variant="outline" size="sm" onClick={onOpenPreferences} className="gap-2 text-xs">
-            <Settings2 className="h-3.5 w-3.5" />
-            Range Preferences ({preferences?.fullTankDistance || DEFAULT_PREFERENCES.fullTankDistance} km / {preferences?.reserveDistance || DEFAULT_PREFERENCES.reserveDistance} km)
-          </Button>
+          {onOpenPreferences && gauge && (
+            <Button variant="outline" size="sm" onClick={onOpenPreferences} className="gap-2 text-xs">
+              <Settings2 className="h-3.5 w-3.5" />
+              Range Preferences ({gauge.fullTankDistance} {gauge.unit} / {gauge.reserveDistance} {gauge.unit})
+            </Button>
+          )}
         </CardContent>
       </Card>
     );
   }
 
-  const unit = activeVehicle?.mileageUnit || "km";
-  const reserveTriggerDistance = Math.max(1, fullTankDistance - reserveDistance);
+  const {
+    vehicleName,
+    unit,
+    currentOdometer: liveOdometer,
+    refillOdometer,
+    refillDate,
+    stationName,
+    fullTankDistance,
+    reserveDistance,
+    kmDriven,
+    kmToReserve,
+    kmRemaining,
+    expectedReserveOdometer,
+    expectedEmptyOdometer,
+    status,
+  } = gauge;
 
-  const expectedReserveOdometer = refillOdometer + reserveTriggerDistance;
-  const expectedEmptyOdometer = refillOdometer + fullTankDistance;
-
-  const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
   const reserveZonePercent = Math.max(0, Math.min(100, (reserveDistance / fullTankDistance) * 100));
-
-  const isEmpty = kmRemaining <= 0;
-  const isReserve = !isEmpty && kmRemaining <= reserveDistance;
-
-  const statusConfig = isEmpty
-    ? {
-        label: "Empty / Refill Now",
-        badgeClass: "bg-destructive/15 text-destructive border-destructive/30",
-        strokeColor: "stroke-destructive",
-        textColor: "text-destructive",
-        barColor: "bg-destructive",
-        glowColor: "drop-shadow-[0_0_8px_rgba(239,68,68,0.45)]",
-      }
-    : isReserve
-      ? {
-          label: "Reserve Zone",
-          badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
-          strokeColor: "stroke-amber-500",
-          textColor: "text-amber-600 dark:text-amber-400",
-          barColor: "bg-amber-500",
-          glowColor: "drop-shadow-[0_0_8px_rgba(245,158,11,0.45)]",
-        }
-      : {
-          label: "Healthy Range",
-          badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30",
-          strokeColor: "stroke-teal-500",
-          textColor: "text-teal-600 dark:text-teal-400",
-          barColor: "bg-teal-500",
-          glowColor: "drop-shadow-[0_0_8px_rgba(20,184,166,0.4)]",
-        };
+  const isEmpty = status === "empty";
+  const isReserve = status === "reserve";
+  const statusConfig = STATUS_STYLE_MAP[status] || STATUS_STYLE_MAP.healthy;
 
   // Semi-circle SVG arc math (180 degrees from left E to right F)
   const displayPercent = hasEntered ? fuelPercent : 0;
@@ -194,16 +191,16 @@ export function FuelReminderCard({
             <Badge variant="outline" className={`text-[10px] font-medium shrink-0 ${statusConfig.badgeClass}`}>
               {statusConfig.label}
             </Badge>
-            {activeVehicle?.name && (
+            {vehicleName && (
               <span className="text-xs text-muted-foreground hidden sm:inline truncate">
-                • {activeVehicle.name}
+                • {vehicleName}
               </span>
             )}
           </div>
           <CardDescription className="text-xs truncate">
-            {activeVehicle?.name ? <span className="sm:hidden font-medium text-foreground/80">{activeVehicle.name} • </span> : null}
+            {vehicleName ? <span className="sm:hidden font-medium text-foreground/80">{vehicleName} • </span> : null}
             Full tank at <span className="tabular-nums font-medium">{refillOdometer.toLocaleString()} {unit}</span>
-            {latestRefill.stationName ? ` • ${latestRefill.stationName}` : ""}
+            {stationName ? ` • ${stationName}` : ""}
           </CardDescription>
         </div>
 
@@ -213,7 +210,7 @@ export function FuelReminderCard({
               <Button
                 variant="default"
                 size="sm"
-                onClick={() => onUpdateOdometer(activeVehicle)}
+                onClick={() => onUpdateOdometer()}
                 className="gap-1.5 text-xs flex-1 sm:flex-initial h-9 sm:h-8"
               >
                 <Gauge className="h-3.5 w-3.5" />
@@ -224,7 +221,7 @@ export function FuelReminderCard({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => onOpenOdometerHistory(activeVehicle)}
+                onClick={() => onOpenOdometerHistory()}
                 className="h-9 sm:h-8 px-2.5 shrink-0"
                 title="Odometer History"
                 aria-label="Odometer History"
@@ -484,7 +481,7 @@ export function FuelReminderCard({
             <div className="min-w-0">
               <p className="text-[11px] text-muted-foreground truncate">Last Full Tank</p>
               <p className="text-xs sm:text-sm font-semibold tabular-nums">
-                {formatRefillAge(latestRefill.date, nowMs)}
+                {formatRefillAge(refillDate, nowMs)}
               </p>
             </div>
           </div>

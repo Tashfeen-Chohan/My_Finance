@@ -1,8 +1,41 @@
+import get from "lodash/get";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { VEHICLES_QUERY_KEY, ODOMETER_LOGS_QUERY_KEY } from "./use-vehicles-query";
 
 export const FUEL_QUERY_KEY = ["fuel-expenses"];
+export const FUEL_STATS_QUERY_KEY = ["fuel-stats"];
+export const FUEL_GAUGE_QUERY_KEY = ["fuel-gauge"];
+
+export function useFuelStats(vehicleId) {
+  return useQuery({
+    queryKey: [...FUEL_STATS_QUERY_KEY, vehicleId],
+    queryFn: async () => {
+      const res = await apiClient.get(`/fuel-expenses/stats?vehicleId=${vehicleId}`);
+      if (!res.success) {
+        throw new Error(res.error || "Failed to fetch fuel stats");
+      }
+      return get(res, "data.data");
+    },
+    enabled: Boolean(vehicleId),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useFuelGauge(vehicleId) {
+  return useQuery({
+    queryKey: [...FUEL_GAUGE_QUERY_KEY, vehicleId],
+    queryFn: async () => {
+      const res = await apiClient.get(`/vehicles/${vehicleId}/fuel-gauge`);
+      if (!res.success) {
+        throw new Error(res.error || "Failed to fetch fuel gauge");
+      }
+      return get(res, "data.data");
+    },
+    enabled: Boolean(vehicleId),
+    staleTime: 5 * 60 * 1000,
+  });
+}
 
 export function useFuelExpenses(vehicleId = null) {
   return useQuery({
@@ -42,6 +75,8 @@ export function useAddFuelExpense() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
@@ -74,6 +109,8 @@ export function useUpdateFuelExpense() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },
@@ -93,6 +130,8 @@ export function useDeleteFuelExpense() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FUEL_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
     },

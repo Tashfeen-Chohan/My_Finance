@@ -5,6 +5,7 @@ import { vehicleRepository } from "../repositories/vehicleRepository";
 import { fuelExpenseRepository } from "../repositories/fuelExpenseRepository";
 import { maintenanceExpenseRepository } from "../repositories/maintenanceExpenseRepository";
 import { preferenceRepository } from "../repositories/preferenceRepository";
+import { buildFuelGaugeData } from "./vehicleService";
 import { DEFAULT_FULL_TANK_DISTANCE, DEFAULT_RESERVE_DISTANCE } from "../constants/preferences";
 
 export interface DashboardStats {
@@ -109,18 +110,13 @@ export const getDashboardUpcomingReminders = async (userId: string, vehicleId: s
   const reserveDistance = userPreferences?.reserveDistance ?? DEFAULT_RESERVE_DISTANCE;
 
   let fuelReminder = null;
-  if (latestFuelRefill && latestFuelRefill.isFullTank && !latestFuelRefill.isLocked) {
-    const currentOdometer = latestFuelRefill.odometer || 0;
-    const reserveRange = Math.max(1, fullTankDistance - reserveDistance);
-    fuelReminder = {
-      currentOdometer,
-      vehicleCurrentOdometer: vehicle?.currentOdometer ?? currentOdometer,
+  if (vehicle && latestFuelRefill && latestFuelRefill.isFullTank && !latestFuelRefill.isLocked) {
+    fuelReminder = buildFuelGaugeData({
+      vehicle,
+      latestFullTank: latestFuelRefill,
       fullTankDistance,
       reserveDistance,
-      expectedReserveOdometer: currentOdometer + reserveRange,
-      expectedEmptyOdometer: currentOdometer + fullTankDistance,
-      refillDate: latestFuelRefill.date,
-    };
+    });
   }
 
   return {

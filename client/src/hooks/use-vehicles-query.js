@@ -82,6 +82,7 @@ export function useAddVehicle() {
         if (meta) queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, meta);
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -119,6 +120,7 @@ export function useUpdateVehicle() {
         }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -148,6 +150,7 @@ export function useUpdateVehicleOdometer() {
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -170,6 +173,7 @@ export function useSetDefaultVehicle() {
         queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, meta);
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }
@@ -196,6 +200,7 @@ export function useDeleteVehicle() {
         }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
   });
 }

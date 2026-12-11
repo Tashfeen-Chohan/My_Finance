@@ -20,6 +20,7 @@ import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 export function UpdateOdometerDialog({
   open,
   onOpenChange,
+  gauge = null,
   vehicles = [],
   initialVehicle = null,
   fuelExpenses = [],
@@ -30,8 +31,17 @@ export function UpdateOdometerDialog({
 }) {
   const { toast } = useToast();
 
-  const resolveDefaultVehicle = () =>
-    initialVehicle || vehicles.find((v) => v.isDefault) || vehicles[0] || null;
+  const resolveDefaultVehicle = () => {
+    if (gauge?.vehicleId) {
+      return {
+        id: gauge.vehicleId,
+        name: gauge.vehicleName,
+        mileageUnit: gauge.unit,
+        currentOdometer: gauge.currentOdometer,
+      };
+    }
+    return initialVehicle || vehicles.find((v) => v.isDefault) || vehicles[0] || null;
+  };
 
   const [selectedVehicleId, setSelectedVehicleId] = useState(
     () => resolveDefaultVehicle()?.id || resolveDefaultVehicle()?._id || ""
@@ -40,16 +50,17 @@ export function UpdateOdometerDialog({
     () => String(resolveDefaultVehicle()?.currentOdometer ?? 0)
   );
 
-  const [prevSync, setPrevSync] = useState({ open, initialVehicle });
-  if (prevSync.open !== open || prevSync.initialVehicle !== initialVehicle) {
-    setPrevSync({ open, initialVehicle });
+  const [prevSync, setPrevSync] = useState({ open, initialVehicle, gauge });
+  if (prevSync.open !== open || prevSync.initialVehicle !== initialVehicle || prevSync.gauge !== gauge) {
+    setPrevSync({ open, initialVehicle, gauge });
     const target = resolveDefaultVehicle();
     setSelectedVehicleId(target?.id || target?._id || "");
     setOdometerInput(String(target?.currentOdometer ?? 0));
   }
 
-  const selectedVehicle =
-    vehicles.find((v) => (v.id || v._id) === selectedVehicleId) || resolveDefaultVehicle();
+  const selectedVehicle = gauge?.vehicleId
+    ? resolveDefaultVehicle()
+    : vehicles.find((v) => (v.id || v._id) === selectedVehicleId) || resolveDefaultVehicle();
   const selectedId = selectedVehicle?.id || selectedVehicle?._id;
   const unit = selectedVehicle?.mileageUnit || "km";
   const currentSavedOdometer = Number(selectedVehicle?.currentOdometer ?? 0);
@@ -57,37 +68,49 @@ export function UpdateOdometerDialog({
   const isValidNumber = odometerInput !== "" && !Number.isNaN(parsedOdometer) && parsedOdometer >= 0;
   const deltaKm = isValidNumber ? parsedOdometer - currentSavedOdometer : 0;
 
-  // Compute min (last refill / maintenance / initial) and max (2x preferred tank capacity above reference)
-  const vehicleFuels = fuelExpenses.filter((f) => !f.vehicleId || f.vehicleId === selectedId);
-  const vehicleMaintenances = maintenanceLogs.filter((m) => !m.vehicleId || m.vehicleId === selectedId);
-  const maxFuelOdometer = vehicleFuels.reduce((max, item) => Math.max(max, Number(item.odometer || 0)), 0);
-  const maxMaintenanceOdometer = vehicleMaintenances.reduce(
-    (max, item) => Math.max(max, Number(item.odometer || 0)),
-    0
-  );
-  const minOdometer = Math.max(
-    Number(selectedVehicle?.initialOdometer || 0),
-    maxFuelOdometer,
-    maxMaintenanceOdometer
-  );
+  let minOdometer;
+  let maxOdometer;
+  let fullTankDistance;
+  let referenceRefillOdometer = null;
 
-  const fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
-  const matchingRefill = vehicleFuels.find((item) => !item.isLocked && item.isFullTank) || null;
-  const maxReferenceOdometer = matchingRefill ? Number(matchingRefill.odometer || 0) : minOdometer;
-  const maxOdometer = maxReferenceOdometer + 2 * fullTankDistance;
+  if (gauge) {
+    minOdometer = gauge.minOdometer;
+    maxOdometer = gauge.maxOdometer;
+    fullTankDistance = gauge.fullTankDistance;
+    referenceRefillOdometer = gauge.hasFullTankRefill ? gauge.refillOdometer : null;
+  } else {
+    const vehicleFuels = fuelExpenses.filter((f) => !f.vehicleId || f.vehicleId === selectedId);
+    const vehicleMaintenances = maintenanceLogs.filter((m) => !m.vehicleId || m.vehicleId === selectedId);
+    const maxFuelOdometer = vehicleFuels.reduce((max, item) => Math.max(max, Number(item.odometer || 0)), 0);
+    const maxMaintenanceOdometer = vehicleMaintenances.reduce(
+      (max, item) => Math.max(max, Number(item.odometer || 0)),
+      0
+    );
+    minOdometer = Math.max(
+      Number(selectedVehicle?.initialOdometer || 0),
+      maxFuelOdometer,
+      maxMaintenanceOdometer
+    );
+
+    fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
+    const matchingRefill = vehicleFuels.find((item) => !item.isLocked && item.isFullTank) || null;
+    referenceRefillOdometer = matchingRefill ? Number(matchingRefill.odometer || 0) : null;
+    const maxReferenceOdometer = referenceRefillOdometer ?? minOdometer;
+    maxOdometer = maxReferenceOdometer + 2 * fullTankDistance;
+  }
 
   const isBelowMin = isValidNumber && parsedOdometer < minOdometer;
   const isAboveMax = isValidNumber && parsedOdometer > maxOdometer;
   const isOutOfBounds = !isValidNumber || isBelowMin || isAboveMax;
 
   const previewPercent =
-    matchingRefill && isValidNumber
+    referenceRefillOdometer !== null && isValidNumber
       ? Math.max(
           0,
           Math.min(
             100,
             Math.round(
-              ((fullTankDistance - Math.max(0, parsedOdometer - Number(matchingRefill.odometer || 0))) /
+              ((fullTankDistance - Math.max(0, parsedOdometer - referenceRefillOdometer)) /
                 fullTankDistance) *
                 100
             )
@@ -150,7 +173,10 @@ export function UpdateOdometerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[92vw] sm:w-full p-4 sm:p-6 rounded-2xl">
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="max-w-md w-[92vw] sm:w-full p-4 sm:p-6 rounded-2xl"
+      >
         <DialogHeader className="space-y-2 pb-3 border-b border-border/40 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Gauge className="h-4 w-4 text-teal-500" />
@@ -206,7 +232,6 @@ export function UpdateOdometerDialog({
               onChange={(e) => setOdometerInput(e.target.value)}
               placeholder={`Enter ${unit} reading`}
               className="text-base font-semibold tabular-nums h-10"
-              autoFocus
             />
 
             <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">

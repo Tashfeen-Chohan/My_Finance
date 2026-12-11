@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { z } from "zod";
 
 export const createFuelExpenseSchema = z.object({
@@ -43,5 +44,14 @@ export const updateFuelExpenseSchema = z.object({
 export const expenseIdParamSchema = z.object({
   params: z.object({
     id: z.string().min(1, "Expense ID parameter is required"),
+  }),
+});
+
+export const fuelStatsQuerySchema = z.object({
+  query: z.object({
+    vehicleId: z
+      .string()
+      .trim()
+      .refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid vehicle ID"),
   }),
 });

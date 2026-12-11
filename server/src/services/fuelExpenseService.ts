@@ -1,4 +1,7 @@
-import { fuelExpenseRepository } from "../repositories/fuelExpenseRepository";
+import {
+  fuelExpenseRepository,
+  FuelStatsResult,
+} from "../repositories/fuelExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IFuelExpense } from "../models/FuelExpense";
 import { appendOdometerSnapshot, resolveSnapshotTimestamp } from "./vehicleService";
@@ -196,11 +199,16 @@ export const deleteFuelExpense = async (id: string, userId: string): Promise<voi
   await vehicleRepository.syncOdometer(vehicleId);
 };
 
+export const getFuelStats = async (userId: string, vehicleId: string): Promise<FuelStatsResult> => {
+  return await fuelExpenseRepository.aggregateFuelStats(userId, vehicleId);
+};
+
 export const FuelExpenseService = {
   createFuelExpense,
   getUserFuelExpenses,
   getFuelExpensesByVehicle,
   getFuelExpenseById,
+  getFuelStats,
   updateFuelExpense,
   deleteFuelExpense,
 };

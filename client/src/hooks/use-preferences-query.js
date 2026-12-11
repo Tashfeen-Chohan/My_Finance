@@ -38,6 +38,7 @@ export function useUpdatePreferences() {
       if (updatedData) {
         queryClient.setQueryData(PREFERENCES_QUERY_KEY, updatedData);
         queryClient.invalidateQueries({ queryKey: PREFERENCES_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard-upcoming-reminders"] });
       }
     },

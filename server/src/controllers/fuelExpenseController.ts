@@ -1,10 +1,12 @@
 import { Response } from "express";
+import _ from "lodash";
 import { AuthRequest } from "../middleware/authMiddleware";
 import {
   createFuelExpense as createFuelExpenseService,
   getUserFuelExpenses as getUserFuelExpensesService,
   getFuelExpensesByVehicle as getFuelExpensesByVehicleService,
   getFuelExpenseById as getFuelExpenseByIdService,
+  getFuelStats as getFuelStatsService,
   updateFuelExpense as updateFuelExpenseService,
   deleteFuelExpense as deleteFuelExpenseService,
 } from "../services/fuelExpenseService";
@@ -26,6 +28,14 @@ export const getFuelExpensesByVehicle = async (req: AuthRequest, res: Response):
   if (!req.user) throw UnauthorizedError();
   const expenses = await getFuelExpensesByVehicleService(String(req.params.vehicleId), req.user.id);
   res.json({ success: true, data: expenses });
+};
+
+export const getFuelStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const vehicleId = String(_.get(req, "query.vehicleId"));
+  const stats = await getFuelStatsService(req.user.id, vehicleId);
+
+  res.json({ success: true, data: stats });
 };
 
 export const getFuelExpenseById = async (req: AuthRequest, res: Response): Promise<void> => {

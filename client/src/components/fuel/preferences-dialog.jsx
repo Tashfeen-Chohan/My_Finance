@@ -96,7 +96,10 @@ export function PreferencesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[92vw] sm:w-full p-4 sm:p-6 rounded-2xl">
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="max-w-md w-[92vw] sm:w-full p-4 sm:p-6 rounded-2xl"
+      >
         <DialogHeader className="space-y-2 pb-3 border-b border-border/40 text-left">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">

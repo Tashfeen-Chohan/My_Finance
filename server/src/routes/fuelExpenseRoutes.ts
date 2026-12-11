@@ -3,6 +3,7 @@ import {
   createFuelExpense,
   getAllFuelExpenses,
   getFuelExpensesByVehicle,
+  getFuelStats,
   getFuelExpenseById,
   updateFuelExpense,
   deleteFuelExpense,
@@ -10,7 +11,12 @@ import {
 import { authenticateJwt } from "../middleware/authMiddleware";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { validateRequest } from "../middleware/validateRequest";
-import { createFuelExpenseSchema, updateFuelExpenseSchema, expenseIdParamSchema } from "../validations/fuelExpenseValidation";
+import {
+  createFuelExpenseSchema,
+  updateFuelExpenseSchema,
+  expenseIdParamSchema,
+  fuelStatsQuerySchema,
+} from "../validations/fuelExpenseValidation";
 
 const router = Router();
 
@@ -18,6 +24,7 @@ router.use(authenticateJwt);
 
 router.post("/", validateRequest(createFuelExpenseSchema), asyncHandler(createFuelExpense));
 router.get("/", asyncHandler(getAllFuelExpenses));
+router.get("/stats", validateRequest(fuelStatsQuerySchema), asyncHandler(getFuelStats));
 router.get("/vehicle/:vehicleId", asyncHandler(getFuelExpensesByVehicle));
 router.get("/:id", validateRequest(expenseIdParamSchema), asyncHandler(getFuelExpenseById));
 router.put("/:id", validateRequest(updateFuelExpenseSchema), asyncHandler(updateFuelExpense));
