@@ -13,17 +13,16 @@ import { MonthlyComparisonCard } from "@/components/dashboard/monthly-comparison
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { DashboardRemindersCard } from "@/components/dashboard/dashboard-reminders-card";
 import { FuelReminderCard } from "@/components/fuel/fuel-reminder-card";
-import { useVehicles, useDefaultVehicle } from "@/hooks/use-vehicles-query";
+import { useDefaultVehicle } from "@/hooks/use-vehicles-query";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 
 export default function DashboardPage() {
-  const { defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
+  const { defaultVehicle, defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
 
   const { data: statsData, isLoading: isStatsLoading } = useDashboardStats(defaultVehicleId);
   const { data: monthlyComparison = [], isLoading: isMonthlyLoading } = useDashboardMonthlyComparison(defaultVehicleId);
   const { data: recentActivity = [], isLoading: isActivityLoading } = useDashboardRecentActivity(defaultVehicleId);
   const { data: upcomingServices = [], isLoading: isRemindersLoading } = useDashboardUpcomingReminders(defaultVehicleId);
-  const { data: vehicles = [], isLoading: isVehiclesLoading } = useVehicles();
 
   const waitingForVehicleId = !defaultVehicleId && isDefaultVehicleLoading;
   const statsLoading = waitingForVehicleId || isStatsLoading;
@@ -47,6 +46,14 @@ export default function DashboardPage() {
         },
       ]
     : [];
+  const gaugeVehicles = defaultVehicle
+    ? [
+        {
+          ...defaultVehicle,
+          currentOdometer: dashboardFuel?.vehicleCurrentOdometer ?? dashboardFuel?.currentOdometer ?? 0,
+        },
+      ]
+    : [];
   const gaugePreferences = dashboardFuel
     ? {
         fullTankDistance: dashboardFuel.fullTankDistance,
@@ -65,9 +72,9 @@ export default function DashboardPage() {
       {/* Live Fuel Gauge */}
       <FuelReminderCard
         expenses={gaugeExpenses}
-        vehicles={vehicles}
+        vehicles={gaugeVehicles}
         preferences={gaugePreferences}
-        isLoading={remindersLoading || isVehiclesLoading}
+        isLoading={remindersLoading}
         compactOnMobile
       />
 
@@ -82,7 +89,7 @@ export default function DashboardPage() {
 
       {/* Grid Layout for Reminders & Recent Activity */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DashboardRemindersCard upcomingServices={upcomingServices} vehicles={vehicles} isLoading={remindersLoading} />
+        <DashboardRemindersCard upcomingServices={upcomingServices} isLoading={remindersLoading} />
         <RecentActivityCard activityList={recentActivity} isLoading={activityLoading} />
       </div>
     </div>

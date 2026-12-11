@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useVehicleStore } from "@/stores/use-vehicle-store";
+import { DASHBOARD_REMINDERS_KEY } from "./use-dashboard-query";
 
 export const VEHICLES_QUERY_KEY = ["vehicles"];
 export const DEFAULT_VEHICLE_QUERY_KEY = ["default-vehicle"];
@@ -20,6 +21,8 @@ export function useVehicles() {
       const defaultV = vehiclesList.find((v) => v.isDefault) || vehiclesList[0] || null;
       if (defaultV) {
         setDefaultVehicle(defaultV);
+      } else {
+        useVehicleStore.getState().clearDefaultVehicle();
       }
       return vehiclesList;
     },
@@ -30,20 +33,27 @@ export function useVehicles() {
 export function useDefaultVehicle() {
   const defaultVehicle = useVehicleStore((state) => state.defaultVehicle);
   const defaultVehicleId = useVehicleStore((state) => state.defaultVehicleId);
+  const hasHydrated = useVehicleStore((state) => state.hasHydrated);
+  const isStoreLoading = useVehicleStore((state) => state.isLoading);
   const fetchDefaultVehicle = useVehicleStore((state) => state.fetchDefaultVehicle);
 
   const query = useQuery({
     queryKey: DEFAULT_VEHICLE_QUERY_KEY,
-    queryFn: async () => {
-      return await fetchDefaultVehicle();
-    },
-    staleTime: 5 * 60 * 1000,
+    queryFn: async () => await fetchDefaultVehicle(true),
+    enabled: hasHydrated && !defaultVehicle,
+    initialData: defaultVehicle || undefined,
+    staleTime: Infinity,
   });
+
+  const resolvedVehicle = defaultVehicle || query.data || null;
+  const resolvedVehicleId = resolvedVehicle?.id || defaultVehicleId || null;
 
   return {
     ...query,
-    defaultVehicle: query.data || defaultVehicle,
-    defaultVehicleId: (query.data?.id || query.data?._id) || defaultVehicleId,
+    defaultVehicle: resolvedVehicle,
+    defaultVehicleId: resolvedVehicleId,
+    isLoading: !hasHydrated || (!resolvedVehicle && (query.isLoading || isStoreLoading)),
+    refreshDefaultVehicle: () => fetchDefaultVehicle(true),
   };
 }
 
@@ -68,10 +78,10 @@ export function useAddVehicle() {
     },
     onSuccess: (newVehicle) => {
       if (newVehicle?.isDefault || !useVehicleStore.getState().defaultVehicle) {
-        setDefaultVehicle(newVehicle);
+        const meta = setDefaultVehicle(newVehicle);
+        if (meta) queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, meta);
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
     },
   });
 }
@@ -104,20 +114,17 @@ export function useUpdateVehicle() {
             : oldList
         );
         if (updatedVehicle.isDefault || updatedId === defaultVehicleId) {
-          setDefaultVehicle(updatedVehicle);
-          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, updatedVehicle);
+          const meta = setDefaultVehicle(updatedVehicle);
+          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, meta);
         }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
     },
   });
 }
 
 export function useUpdateVehicleOdometer() {
   const queryClient = useQueryClient();
-  const setDefaultVehicle = useVehicleStore((state) => state.setDefaultVehicle);
-  const defaultVehicleId = useVehicleStore((state) => state.defaultVehicleId);
 
   return useMutation({
     mutationFn: async ({ id, currentOdometer }) => {
@@ -137,14 +144,10 @@ export function useUpdateVehicleOdometer() {
             ? oldList.map((v) => ((v.id || v._id) === updatedId ? { ...v, ...updatedVehicle } : v))
             : oldList
         );
-        if (updatedVehicle.isDefault || updatedId === defaultVehicleId) {
-          setDefaultVehicle(updatedVehicle);
-          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, updatedVehicle);
-        }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
     },
   });
 }
@@ -163,10 +166,10 @@ export function useSetDefaultVehicle() {
     },
     onSuccess: (updatedVehicle) => {
       if (updatedVehicle) {
-        setDefaultVehicle(updatedVehicle);
+        const meta = setDefaultVehicle(updatedVehicle);
+        queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, meta);
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
     },
   });
 }
@@ -182,14 +185,17 @@ export function useDeleteVehicle() {
       }
       return res.data?.data;
     },
-    onSuccess: (_, deletedId) => {
+    onSuccess: async (_, deletedId) => {
       const currentDefaultId = useVehicleStore.getState().defaultVehicleId;
       if (deletedId === currentDefaultId) {
-        useVehicleStore.getState().setDefaultVehicle(null);
-        useVehicleStore.getState().fetchDefaultVehicle();
+        useVehicleStore.getState().clearDefaultVehicle();
+        queryClient.removeQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
+        const nextDefault = await useVehicleStore.getState().fetchDefaultVehicle(true);
+        if (nextDefault) {
+          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, nextDefault);
+        }
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DEFAULT_VEHICLE_QUERY_KEY });
     },
   });
 }

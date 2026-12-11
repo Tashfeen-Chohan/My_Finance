@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient, setStoredToken, getStoredToken } from "@/services/api-client";
 import { clearPersistedQueryCache } from "@/components/providers/query-provider";
-import { DEFAULT_VEHICLE_ID_STORAGE_KEY } from "@/stores/use-vehicle-store";
+import { clearStoredDefaultVehicle } from "@/stores/use-vehicle-store";
 
 export const useAuthStore = create(
   persist(
@@ -23,6 +23,7 @@ export const useAuthStore = create(
             if (token) setStoredToken(token);
 
             const userObj = res.data.user || res.data;
+            clearStoredDefaultVehicle();
             set({ user: userObj, isAuthenticated: true, isInitialized: true, isLoading: false });
             return { success: true };
           }
@@ -51,6 +52,7 @@ export const useAuthStore = create(
             if (token) setStoredToken(token);
 
             const userObj = res.data.user || res.data;
+            clearStoredDefaultVehicle();
             set({ user: userObj, isAuthenticated: true, isInitialized: true, isLoading: false });
             return { success: true };
           }
@@ -69,6 +71,7 @@ export const useAuthStore = create(
         // If no token exists, clear session immediately without calling server
         if (!token) {
           clearPersistedQueryCache();
+          clearStoredDefaultVehicle();
           set({ user: null, isAuthenticated: false, isInitialized: true, isLoading: false });
           return;
         }
@@ -79,15 +82,18 @@ export const useAuthStore = create(
           const res = await apiClient.get("/auth/me");
           if (res.success && res.data) {
             const userObj = res.data.user || res.data;
+            clearStoredDefaultVehicle();
             set({ user: userObj, isAuthenticated: true, isInitialized: true, isLoading: false });
           } else {
             setStoredToken(null);
             clearPersistedQueryCache();
+            clearStoredDefaultVehicle();
             set({ user: null, isAuthenticated: false, isInitialized: true, isLoading: false });
           }
         } catch {
           setStoredToken(null);
           clearPersistedQueryCache();
+          clearStoredDefaultVehicle();
           set({ user: null, isAuthenticated: false, isInitialized: true, isLoading: false });
         }
       },
@@ -99,9 +105,7 @@ export const useAuthStore = create(
         } finally {
           setStoredToken(null);
           clearPersistedQueryCache();
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem(DEFAULT_VEHICLE_ID_STORAGE_KEY);
-          }
+          clearStoredDefaultVehicle();
           set({ user: null, isAuthenticated: false, isLoading: false });
         }
       },

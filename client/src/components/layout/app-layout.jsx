@@ -12,7 +12,7 @@ import {
   DASHBOARD_REMINDERS_KEY,
   DASHBOARD_MONTHLY_KEY,
 } from "@/hooks/use-dashboard-query";
-import { VEHICLES_QUERY_KEY, DEFAULT_VEHICLE_QUERY_KEY } from "@/hooks/use-vehicles-query";
+import { DEFAULT_VEHICLE_QUERY_KEY } from "@/hooks/use-vehicles-query";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { MobileNav } from "./mobile-nav";
@@ -43,32 +43,17 @@ async function prefetchDashboardQueries(queryClient) {
   try {
     let vehicleId = getStoredDefaultVehicleId();
 
-    const vehiclesPromise = queryClient.fetchQuery({
-      queryKey: VEHICLES_QUERY_KEY,
-      queryFn: async () => {
-        const res = await apiClient.get("/vehicles");
-        if (!res.success) throw new Error(res.error || "Failed to fetch vehicles");
-        const list = res.data?.data || [];
-        const def = list.find((v) => v.isDefault) || list[0] || null;
-        if (def) {
-          useVehicleStore.getState().setDefaultVehicle(def);
-          queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, def);
-        }
-        return list;
-      },
-      staleTime: 5 * 60 * 1000,
-    });
-
     if (!vehicleId) {
-      const list = await vehiclesPromise;
-      const def = list.find((v) => v.isDefault) || list[0] || null;
-      vehicleId = def?.id || def?._id || null;
+      const defaultVehicle = await useVehicleStore.getState().fetchDefaultVehicle();
+      if (defaultVehicle) {
+        queryClient.setQueryData(DEFAULT_VEHICLE_QUERY_KEY, defaultVehicle);
+        vehicleId = defaultVehicle.id;
+      }
     }
 
     if (!vehicleId) return;
 
     await Promise.allSettled([
-      vehiclesPromise,
       queryClient.prefetchQuery({
         queryKey: [...DASHBOARD_STATS_KEY, vehicleId],
         queryFn: async () => {

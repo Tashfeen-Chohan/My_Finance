@@ -98,10 +98,11 @@ export const getDashboardRecentActivity = async (
 };
 
 export const getDashboardUpcomingReminders = async (userId: string, vehicleId: string) => {
-  const [upcomingMaintenance, latestFuelRefill, userPreferences] = await Promise.all([
+  const [upcomingMaintenance, latestFuelRefill, userPreferences, vehicle] = await Promise.all([
     maintenanceExpenseRepository.getUpcomingServices(userId, vehicleId),
     fuelExpenseRepository.getLatestRefill(vehicleId),
     preferenceRepository.findByUserId(userId),
+    vehicleRepository.findById(vehicleId),
   ]);
 
   const fullTankDistance = userPreferences?.fullTankDistance ?? DEFAULT_FULL_TANK_DISTANCE;
@@ -113,6 +114,7 @@ export const getDashboardUpcomingReminders = async (userId: string, vehicleId: s
     const reserveRange = Math.max(1, fullTankDistance - reserveDistance);
     fuelReminder = {
       currentOdometer,
+      vehicleCurrentOdometer: vehicle?.currentOdometer ?? currentOdometer,
       fullTankDistance,
       reserveDistance,
       expectedReserveOdometer: currentOdometer + reserveRange,

@@ -11,8 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useVehicleOdometerLogs } from "@/hooks/use-vehicles-query";
-import { useVehicleStore, getStoredDefaultVehicleId } from "@/stores/use-vehicle-store";
+import { useVehicleOdometerLogs, useDefaultVehicle } from "@/hooks/use-vehicles-query";
 import {
   Calendar,
   ChevronDown,
@@ -85,17 +84,8 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
   const scrollContainerRef = useRef(null);
   const loadMoreRef = useRef(null);
 
-  const defaultVehicle = useVehicleStore((state) => state.defaultVehicle);
-  const defaultVehicleId = useVehicleStore((state) => state.defaultVehicleId);
-  const fetchDefaultVehicle = useVehicleStore((state) => state.fetchDefaultVehicle);
-  const vehicleId = defaultVehicleId || getStoredDefaultVehicleId();
+  const { defaultVehicle, defaultVehicleId: vehicleId } = useDefaultVehicle();
   const unit = defaultVehicle?.mileageUnit || "km";
-
-  useEffect(() => {
-    if (open && !vehicleId) {
-      fetchDefaultVehicle();
-    }
-  }, [open, vehicleId, fetchDefaultVehicle]);
 
   useEffect(() => {
     if (!calendarOpen) return;
