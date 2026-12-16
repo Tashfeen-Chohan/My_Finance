@@ -185,9 +185,9 @@ export function ViewMaintenanceDialog({
         <DialogFooter className="pt-4 border-t border-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={handleDeleteClick}
-            className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 w-full sm:w-auto"
+            className="gap-1.5 border-destructive/50 hover:border-destructive text-destructive hover:text-destructive hover:bg-destructive/10 w-full sm:w-auto"
           >
             <Trash2 className="h-4 w-4" />
             Delete

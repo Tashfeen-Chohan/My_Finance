@@ -1,3 +1,4 @@
+import _ from "lodash";
 import {
   fuelExpenseRepository,
   FuelStatsResult,
@@ -167,8 +168,10 @@ export const updateFuelExpense = async (id: string, userId: string, updateData: 
     });
   }
 
-  // Sync vehicle current odometer
-  await vehicleRepository.syncOdometer(vehicleId);
+  // Sync vehicle current odometer only when odometer reading changed
+  if (!_.isUndefined(updateData.odometer) && updateData.odometer !== existing.odometer) {
+    await vehicleRepository.syncOdometer(vehicleId);
+  }
 
   return updated;
 };

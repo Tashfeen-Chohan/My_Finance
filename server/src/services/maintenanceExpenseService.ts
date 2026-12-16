@@ -1,3 +1,4 @@
+import _ from "lodash";
 import { maintenanceExpenseRepository } from "../repositories/maintenanceExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { MaintenanceExpense, IMaintenanceExpense } from "../models/MaintenanceExpense";
@@ -73,6 +74,7 @@ export const getUpcomingServices = async (userId: string): Promise<IMaintenanceE
 };
 
 export const updateMaintenance = async (id: string, userId: string, updateData: Partial<IMaintenanceExpense>): Promise<IMaintenanceExpense> => {
+  const existing = await getMaintenanceById(id, userId);
 
   const updated = await maintenanceExpenseRepository.update(id, {
     ...updateData,
@@ -81,7 +83,9 @@ export const updateMaintenance = async (id: string, userId: string, updateData: 
 
   if (!updated) throw NotFoundError("Maintenance record failed to update");
 
-  await vehicleRepository.syncOdometer(updated.vehicleId.toString());
+  if (!_.isUndefined(updateData.odometer) && updateData.odometer !== existing.odometer) {
+    await vehicleRepository.syncOdometer(updated.vehicleId.toString());
+  }
 
   return updated;
 };

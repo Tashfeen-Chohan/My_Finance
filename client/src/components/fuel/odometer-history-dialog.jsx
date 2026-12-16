@@ -19,8 +19,8 @@ import {
   ChevronRight,
   Clock,
   Fuel,
-  Gauge,
   History,
+  LayoutGrid,
   Smartphone,
   Wrench,
 } from "lucide-react";
@@ -51,13 +51,13 @@ const SOURCE_META = {
     badgeClass: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/25",
   },
   web: {
-    label: "Web",
-    Icon: Gauge,
+    label: "App",
+    Icon: LayoutGrid,
     dotClass: "bg-blue-500",
     badgeClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
   },
   fuel: {
-    label: "Fuel Log",
+    label: "Fuel",
     Icon: Fuel,
     dotClass: "bg-emerald-500",
     badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
@@ -77,7 +77,7 @@ const SOURCE_META = {
 };
 
 export function OdometerHistoryDialog({ open, onOpenChange }) {
-  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
   const calendarRef = useRef(null);
@@ -101,11 +101,13 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonthIdx = now.getMonth();
-  const [selectedYear, selectedMonthNum] = selectedMonth.split("-").map(Number);
-  const selectedMonthLabel = new Date(selectedYear, (selectedMonthNum || 1) - 1, 1).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const [selectedYear, selectedMonthNum] = selectedMonth ? selectedMonth.split("-").map(Number) : [null, null];
+  const selectedMonthLabel = selectedMonth
+    ? new Date(selectedYear, (selectedMonthNum || 1) - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      })
+    : "All Months";
 
   const {
     data,
@@ -129,7 +131,7 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
           fetchNextPage();
         }
       },
-      { root, rootMargin: "40px", threshold: 0.1 }
+      { root, rootMargin: "60px", threshold: 0 }
     );
 
     observer.observe(sentinel);
@@ -166,7 +168,7 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
                 onClick={() => {
                   setCalendarOpen((prev) => {
                     const next = !prev;
-                    if (next && selectedYear) setCalendarYear(selectedYear);
+                    if (next) setCalendarYear(selectedYear || currentYear);
                     return next;
                   });
                 }}
@@ -181,6 +183,20 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
 
               {calendarOpen && (
                 <div className="absolute left-0 top-full mt-1.5 z-50 w-[248px] rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(null);
+                      setCalendarOpen(false);
+                    }}
+                    className={`w-full h-7 mb-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      !selectedMonth
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "bg-secondary/60 text-foreground hover:bg-accent"
+                    }`}
+                  >
+                    All Months
+                  </button>
                   <div className="flex items-center justify-between mb-2.5">
                     <Button
                       type="button"
@@ -252,16 +268,27 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
         </div>
 
         {/* Timeline List */}
-        <div ref={scrollContainerRef} className="px-5 pb-5 pt-2 max-h-[340px] overflow-y-auto">
+        <div
+          ref={scrollContainerRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.scrollHeight - el.scrollTop - el.clientHeight < 80 && hasNextPage && !isFetchingNextPage) {
+              fetchNextPage();
+            }
+          }}
+          className="px-5 pb-5 pt-2 max-h-[340px] overflow-y-auto"
+        >
           {isLoading ? (
             <div className="relative pl-5 space-y-2.5 before:absolute before:left-[7px] before:top-3 before:bottom-3 before:w-px before:bg-border/80">
               <SnapshotSkeletonRows count={5} />
             </div>
           ) : logs.length === 0 ? (
             <div className="py-10 text-center space-y-1.5">
-              <p className="text-sm font-medium text-foreground">No snapshots for {selectedMonthLabel}</p>
+              <p className="text-sm font-medium text-foreground">
+                {selectedMonth ? `No snapshots for ${selectedMonthLabel}` : "No snapshots yet"}
+              </p>
               <p className="text-xs text-muted-foreground">
-                Updates from Fuel, Maintenance, Widget, or Web will appear here.
+                Updates from Fuel, Maintenance, Widget, or App will appear here.
               </p>
             </div>
           ) : (
@@ -273,42 +300,42 @@ export function OdometerHistoryDialog({ open, onOpenChange }) {
                 return (
                   <div
                     key={log._id}
-                    className="relative flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/70 hover:bg-secondary/35 px-3.5 py-2.5 transition-colors"
+                    className="relative grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 sm:gap-x-3 sm:gap-y-0.5 rounded-xl border border-border/60 bg-card/70 hover:bg-secondary/35 px-3.5 py-2.5 transition-colors"
                   >
                     {/* Timeline Node Dot */}
                     <span
                       className={`absolute -left-[18px] top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full ring-4 ring-background ${meta.dotClass}`}
                     />
 
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="font-bold text-sm tabular-nums text-foreground">
-                        {Number(log.odometer).toLocaleString()} {unit}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {new Date(log.recordedAt).toLocaleString(undefined, {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </div>
+                    <div className="col-start-1 row-start-1 min-w-0 font-bold text-sm tabular-nums text-foreground">
+                      {Number(log.odometer).toLocaleString()} {unit}
                     </div>
 
                     <Badge
                       variant="outline"
-                      className={`shrink-0 rounded-full px-2.5 py-1 h-6 gap-1.5 text-[11px] font-semibold tracking-tight shadow-xs ${meta.badgeClass}`}
+                      className={`col-start-2 row-start-1 justify-self-end sm:row-span-2 shrink-0 rounded-full px-2 py-0.5 h-5 gap-1 text-[10px] sm:px-2.5 sm:py-1 sm:h-6 sm:gap-1.5 sm:text-[11px] font-semibold tracking-tight shadow-xs ${meta.badgeClass}`}
                     >
-                      <SourceIcon className="h-3 w-3 shrink-0" />
+                      <SourceIcon className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0" />
                       <span>{meta.label}</span>
                     </Badge>
+
+                    <div className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-1 sm:row-start-2 text-[11px] text-muted-foreground">
+                      {new Date(log.recordedAt).toLocaleString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
+                    </div>
                   </div>
                 );
               })}
 
               {/* Auto-pagination sentinel */}
-              <div ref={loadMoreRef} className="space-y-2.5 pt-0.5">
+              <div ref={loadMoreRef} className="space-y-2.5 pt-0.5 min-h-4">
                 {isFetchingNextPage && <SnapshotSkeletonRows count={5} />}
               </div>
             </div>

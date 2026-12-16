@@ -223,6 +223,7 @@ export function useVehicleOdometerLogs(vehicleId, month = null, enabled = true) 
     },
     getNextPageParam: (lastPage) => (lastPage?.hasMore ? lastPage.page + 1 : undefined),
     enabled: Boolean(vehicleId && enabled),
-    staleTime: 60 * 1000,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
