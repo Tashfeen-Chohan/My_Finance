@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { apiClient, getStoredToken } from "@/services/api-client";
+import { useDefaultVehicle } from "@/hooks/use-vehicles-query";
 import { env } from "@/env";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -35,6 +36,7 @@ function triggerCsvDownload(headers, rows, filename) {
 
 export function ExportDataCard() {
   const { toast } = useToast();
+  const { defaultVehicleId } = useDefaultVehicle();
   const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
@@ -105,6 +107,11 @@ export function ExportDataCard() {
   };
 
   const handleMonthlyPdfReport = async () => {
+    if (!defaultVehicleId) {
+      toast({ title: "No Vehicle", description: "Please add or select a default vehicle first.", variant: "destructive" });
+      return;
+    }
+
     if (!/^\d{4}-\d{2}$/.test(reportMonth)) {
       toast({ title: "Invalid Month", description: "Please select a valid month (YYYY-MM).", variant: "destructive" });
       return;
@@ -114,8 +121,12 @@ export function ExportDataCard() {
     try {
       const token = getStoredToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const params = new URLSearchParams({
+        vehicleId: defaultVehicleId,
+        month: reportMonth,
+      });
       const response = await fetch(
-        `${env.NEXT_PUBLIC_API_URL}/reports/monthly/pdf?month=${encodeURIComponent(reportMonth)}`,
+        `${env.NEXT_PUBLIC_API_URL}/reports/monthly/pdf?${params.toString()}`,
         {
           method: "GET",
           credentials: "include",
@@ -255,7 +266,7 @@ export function ExportDataCard() {
           </div>
           <Button
             onClick={handleMonthlyPdfReport}
-            disabled={isDownloadingPdf || !reportMonth}
+            disabled={isDownloadingPdf || !reportMonth || !defaultVehicleId}
             variant="secondary"
             size="sm"
             className="w-full sm:w-auto gap-2 font-medium"

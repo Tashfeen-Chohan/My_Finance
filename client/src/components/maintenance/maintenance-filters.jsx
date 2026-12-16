@@ -70,6 +70,7 @@ export function MaintenanceFilters({
           onChange={onMonthChange}
           iconClassName="text-sky-500"
           triggerClassName="w-full sm:w-36"
+          popoverAlignClassName="right-0 sm:left-0 sm:right-auto"
         />
 
         {/* Sort Field */}

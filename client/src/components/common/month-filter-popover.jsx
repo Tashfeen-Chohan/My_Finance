@@ -14,6 +14,7 @@ export function MonthFilterPopover({
   onChange,
   iconClassName = "text-teal-500",
   triggerClassName = "w-full sm:w-40",
+  popoverAlignClassName = "left-0",
 }) {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -46,7 +47,7 @@ export function MonthFilterPopover({
   })();
 
   return (
-    <div ref={calendarRef} className="relative">
+    <div ref={calendarRef} className="relative min-w-0 w-full sm:w-auto">
       <button
         type="button"
         onClick={() => {
@@ -73,7 +74,9 @@ export function MonthFilterPopover({
       </button>
 
       {calendarOpen && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 w-[252px] rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-xl">
+        <div
+          className={`absolute ${popoverAlignClassName} top-full mt-1.5 z-50 w-[252px] rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-xl`}
+        >
           <div className="space-y-1.5 mb-2.5 pb-2.5 border-b border-border/60">
             <button
               type="button"

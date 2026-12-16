@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { AccountCard } from "@/components/settings/account-card";
 import { AppearanceCard } from "@/components/settings/appearance-card";
 import { ExportDataCard } from "@/components/settings/export-data-card";
