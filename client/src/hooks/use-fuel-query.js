@@ -150,6 +150,8 @@ export function useAddFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -186,6 +188,8 @@ export function useUpdateFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -209,6 +213,8 @@ export function useDeleteFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }

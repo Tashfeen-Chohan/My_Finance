@@ -3,6 +3,9 @@ import {
   createMaintenance,
   getAllMaintenance,
   getMaintenanceByVehicle,
+  getMaintenanceStats,
+  getMaintenanceMonthly,
+  getMaintenanceLogs,
   getMaintenanceById,
   getUpcomingServices,
   updateMaintenance,
@@ -11,7 +14,14 @@ import {
 import { authenticateJwt } from "../middleware/authMiddleware";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { validateRequest } from "../middleware/validateRequest";
-import { createMaintenanceSchema, updateMaintenanceSchema } from "../validations/maintenanceValidation";
+import {
+  createMaintenanceSchema,
+  updateMaintenanceSchema,
+  maintenanceStatsQuerySchema,
+  upcomingMaintenanceQuerySchema,
+  maintenanceMonthlyQuerySchema,
+  maintenanceLogsQuerySchema,
+} from "../validations/maintenanceValidation";
 
 const router = Router();
 
@@ -19,7 +29,10 @@ router.use(authenticateJwt);
 
 router.get("/", asyncHandler(getAllMaintenance));
 router.post("/", validateRequest(createMaintenanceSchema), asyncHandler(createMaintenance));
-router.get("/upcoming", asyncHandler(getUpcomingServices));
+router.get("/stats", validateRequest(maintenanceStatsQuerySchema), asyncHandler(getMaintenanceStats));
+router.get("/monthly", validateRequest(maintenanceMonthlyQuerySchema), asyncHandler(getMaintenanceMonthly));
+router.get("/logs", validateRequest(maintenanceLogsQuerySchema), asyncHandler(getMaintenanceLogs));
+router.get("/upcoming", validateRequest(upcomingMaintenanceQuerySchema), asyncHandler(getUpcomingServices));
 router.get("/vehicle/:vehicleId", asyncHandler(getMaintenanceByVehicle));
 router.get("/:id", asyncHandler(getMaintenanceById));
 router.put("/:id", validateRequest(updateMaintenanceSchema), asyncHandler(updateMaintenance));

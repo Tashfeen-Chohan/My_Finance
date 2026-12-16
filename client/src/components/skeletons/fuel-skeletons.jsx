@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CardItemSkeleton, KpiCardsSkeleton } from "./common-skeletons";
+import { KpiCardsSkeleton, MonthlyChartSkeleton } from "./common-skeletons";
 
 export function FuelStatCardsSkeleton({ count = 4 }) {
   return <KpiCardsSkeleton count={count} />;
@@ -124,44 +124,76 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
 }
 
 export function FuelMonthlyChartSkeleton() {
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 space-y-0">
-        <div className="space-y-1.5 min-w-0">
-          <Skeleton className="h-6 w-36 rounded" />
-          <Skeleton className="h-4 w-44 max-w-full rounded" />
-        </div>
-
-        <Skeleton className="h-9 sm:h-9 w-full sm:w-56 rounded-xl shrink-0" />
-      </CardHeader>
-
-      <CardContent className="p-5">
-        <div className="flex h-52 items-end gap-3 sm:gap-6 pt-6 pb-2 px-1 border-b border-border">
-          {[40, 65, 30, 85, 50, 75].map((heightPct, idx) => (
-            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center h-full justify-end">
-              <Skeleton style={{ height: `${heightPct}%` }} className="w-full rounded-t-lg" />
-            </div>
-          ))}
-        </div>
-
-        <div className="flex justify-between gap-2 sm:gap-6 pt-3 px-1">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="flex-1 min-w-0 flex flex-col items-center space-y-1">
-              <Skeleton className="h-4 w-8 sm:w-12 max-w-full rounded" />
-              <Skeleton className="h-3.5 w-10 sm:w-14 max-w-full rounded" />
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
+  return <MonthlyChartSkeleton />;
 }
 
 export function FuelLogsListSkeleton({ count = 4 }) {
   return (
-    <div className="p-3 sm:p-4 space-y-3">
+    <div className="space-y-4 md:space-y-8">
       {Array.from({ length: count }).map((_, i) => (
-        <CardItemSkeleton key={i} />
+        <div
+          key={i}
+          className="rounded-xl border-2 border-slate-200 dark:border-slate-700/90 bg-card shadow-sm overflow-hidden md:pb-2"
+        >
+          {/* Card Top Bar */}
+          <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 bg-secondary/30 border-b border-border space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl" />
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <Skeleton className="h-4 sm:h-5 w-28 sm:w-36 rounded" />
+                  <Skeleton className="h-4 w-4 sm:h-5 sm:w-20 rounded-full shrink-0" />
+                </div>
+              </div>
+
+              <div className="flex flex-col items-end shrink-0">
+                <Skeleton className="hidden sm:block h-2.5 w-8 rounded mb-1" />
+                <Skeleton className="h-4 sm:h-5 w-20 sm:w-24 rounded" />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 w-full pt-2 border-t border-border/60">
+              <Skeleton className="h-3.5 sm:h-4 w-20 sm:w-24 rounded" />
+              <Skeleton className="h-3.5 sm:h-4 w-24 sm:w-32 rounded" />
+            </div>
+          </div>
+
+          {/* Mobile Metrics */}
+          <div className="sm:hidden p-3 space-y-2.5">
+            {[0, 1].map((section) => (
+              <div key={section} className="grid grid-cols-2 gap-2.5 rounded-lg bg-secondary/40 px-3 py-2">
+                <div className="space-y-1">
+                  <Skeleton className="h-3 w-12 rounded" />
+                  <Skeleton className="h-4 w-16 rounded" />
+                  <Skeleton className="h-3 w-20 rounded" />
+                </div>
+                <div className="border-l-2 border-slate-300 dark:border-slate-600/80 pl-3 space-y-1">
+                  <Skeleton className="h-3 w-14 rounded" />
+                  <Skeleton className="h-4 w-20 rounded" />
+                  <Skeleton className="h-3 w-16 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Metrics */}
+          <div className="hidden sm:block px-4 py-3">
+            <div className="grid grid-cols-4 gap-3 rounded-lg bg-secondary/40 px-4 py-2.5">
+              {Array.from({ length: 4 }).map((_, colIdx) => (
+                <div
+                  key={colIdx}
+                  className={`space-y-1 min-w-0 ${
+                    colIdx > 0 ? "border-l-2 border-slate-300 dark:border-slate-600/80 pl-3" : ""
+                  }`}
+                >
+                  <Skeleton className="h-3.5 w-14 rounded" />
+                  <Skeleton className="h-5 w-20 rounded" />
+                  <Skeleton className="h-3.5 w-20 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       ))}
     </div>
   );

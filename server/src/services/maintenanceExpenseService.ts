@@ -1,5 +1,11 @@
 import _ from "lodash";
-import { maintenanceExpenseRepository } from "../repositories/maintenanceExpenseRepository";
+import { MonthlyChartResult } from "../repositories/baseRepository";
+import {
+  maintenanceExpenseRepository,
+  MaintenanceStatsResult,
+  MaintenanceLogsQueryParams,
+  MaintenanceLogsResult,
+} from "../repositories/maintenanceExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { MaintenanceExpense, IMaintenanceExpense } from "../models/MaintenanceExpense";
 import { appendOdometerSnapshot, resolveSnapshotTimestamp } from "./vehicleService";
@@ -69,8 +75,8 @@ export const getMaintenanceById = async (id: string, userId: string): Promise<IM
   return record;
 };
 
-export const getUpcomingServices = async (userId: string): Promise<IMaintenanceExpense[]> => {
-  return await maintenanceExpenseRepository.getUpcomingServices(userId);
+export const getUpcomingServices = async (userId: string, vehicleId: string): Promise<Record<string, unknown>[]> => {
+  return await maintenanceExpenseRepository.getUpcomingServices(userId, vehicleId);
 };
 
 export const updateMaintenance = async (id: string, userId: string, updateData: Partial<IMaintenanceExpense>): Promise<IMaintenanceExpense> => {
@@ -96,11 +102,31 @@ export const deleteMaintenance = async (id: string, userId: string): Promise<voi
   await vehicleRepository.syncOdometer(existing.vehicleId.toString());
 };
 
+export const getMaintenanceStats = async (userId: string, vehicleId: string): Promise<MaintenanceStatsResult> => {
+  return await maintenanceExpenseRepository.aggregateMaintenanceStats(userId, vehicleId);
+};
+
+export const getMaintenanceMonthly = async (
+  userId: string,
+  vehicleId: string,
+  page: number,
+  limit: number
+): Promise<MonthlyChartResult> => {
+  return await maintenanceExpenseRepository.aggregateMonthlyMaintenance(userId, vehicleId, page, limit);
+};
+
+export const getMaintenanceLogs = async (params: MaintenanceLogsQueryParams): Promise<MaintenanceLogsResult> => {
+  return await maintenanceExpenseRepository.findPaginatedMaintenanceLogs(params);
+};
+
 export const MaintenanceExpenseService = {
   createMaintenance,
   getAllMaintenance,
   getMaintenanceByVehicle,
   getMaintenanceById,
+  getMaintenanceStats,
+  getMaintenanceMonthly,
+  getMaintenanceLogs,
   getUpcomingServices,
   updateMaintenance,
   deleteMaintenance,

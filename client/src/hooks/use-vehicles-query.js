@@ -83,6 +83,8 @@ export function useAddVehicle() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -121,6 +123,8 @@ export function useUpdateVehicle() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -151,6 +155,8 @@ export function useUpdateVehicleOdometer() {
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -174,6 +180,8 @@ export function useSetDefaultVehicle() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }
@@ -201,6 +209,8 @@ export function useDeleteVehicle() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
     },
   });
 }

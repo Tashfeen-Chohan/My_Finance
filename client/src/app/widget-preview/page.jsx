@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useVehicles, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
+import { useVehicles, useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 import { useFuelExpenses } from "@/hooks/use-fuel-query";
 import { useUpcomingServices } from "@/hooks/use-maintenance-query";
 import { usePreferences } from "@/hooks/use-preferences-query";
@@ -231,9 +231,10 @@ function ActionChip({ label, primary = false, disabled = false, activeText = fal
 }
 
 export default function WidgetPreviewPage() {
+  const { defaultVehicleId } = useDefaultVehicle();
   const { data: vehicles = [], refetch: refetchVehicles, isFetching } = useVehicles();
   const { data: fuelExpenses = [] } = useFuelExpenses(null);
-  const { data: upcomingServices = [], refetch: refetchUpcoming } = useUpcomingServices();
+  const { data: upcomingServices = [], refetch: refetchUpcoming } = useUpcomingServices(defaultVehicleId);
   const { data: preferences = DEFAULT_PREFERENCES } = usePreferences();
   const updateVehicleOdometer = useUpdateVehicleOdometer();
 

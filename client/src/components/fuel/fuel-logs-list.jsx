@@ -16,7 +16,6 @@ import {
   TrendingUp,
   Route,
   ChevronRight,
-  Loader2,
 } from "lucide-react";
 
 export function FuelLogsList({
@@ -315,13 +314,8 @@ export function FuelLogsList({
               );
             })}
 
-            <div ref={loadMoreRef} className="pt-1">
-              {isFetchingNextPage && (
-                <div className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin text-teal-500" />
-                  <span>Loading more refills...</span>
-                </div>
-              )}
+            <div ref={loadMoreRef}>
+              {isFetchingNextPage && <FuelLogsListSkeleton count={5} />}
             </div>
           </div>
         ) : (

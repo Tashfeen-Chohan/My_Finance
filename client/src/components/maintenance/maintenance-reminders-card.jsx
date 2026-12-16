@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import find from "lodash/find";
+import get from "lodash/get";
+import sortBy from "lodash/sortBy";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,15 +20,15 @@ export function MaintenanceRemindersCard({
   const [tab, setTab] = useState("active");
 
   const getVehicleName = (vehicleId) => {
-    const vId = vehicleId?._id || vehicleId;
-    const v = vehicles.find((item) => (item.id || item._id) === vId);
-    return v ? v.name : "Vehicle";
+    const vId = get(vehicleId, "_id", vehicleId);
+    const v = find(vehicles, (item) => (item.id || item._id) === vId);
+    return get(v, "name", "Vehicle");
   };
 
   const activeReminders = [];
   const completedReminders = [];
 
-  upcomingServices.forEach((item) => {
+  (upcomingServices || []).forEach((item) => {
     const vehicleName = getVehicleName(item.vehicleId);
     const maintenanceId = item.id || item._id;
 
@@ -38,6 +41,7 @@ export function MaintenanceRemindersCard({
           ? `${oilMin.toLocaleString()} – ${oilMax.toLocaleString()} km`
           : `${(oilMin || oilMax).toLocaleString()} km`;
 
+      const unit = get(item, "mileageUnit");
       const obj = {
         id: `${maintenanceId}-oil`,
         maintenanceId,
@@ -46,6 +50,8 @@ export function MaintenanceRemindersCard({
         vehicleName,
         targetOdometer: oilMin || oilMax || 0,
         displayRange,
+        remainingKm: get(item, "oilRemainingKm", null),
+        unit,
         label: "Next Oil Change",
         isCompleted: Boolean(item.isOilChangeCompleted),
       };
@@ -66,6 +72,7 @@ export function MaintenanceRemindersCard({
           ? `${serviceMin.toLocaleString()} – ${serviceMax.toLocaleString()} km`
           : `${(serviceMin || serviceMax).toLocaleString()} km`;
 
+      const unit = get(item, "mileageUnit");
       const obj = {
         id: `${maintenanceId}-service`,
         maintenanceId,
@@ -74,6 +81,8 @@ export function MaintenanceRemindersCard({
         vehicleName,
         targetOdometer: serviceMin || serviceMax || 0,
         displayRange,
+        remainingKm: get(item, "serviceRemainingKm", null),
+        unit,
         label: "Next Service",
         isCompleted: Boolean(item.isServiceCompleted),
       };
@@ -86,10 +95,10 @@ export function MaintenanceRemindersCard({
     }
   });
 
-  activeReminders.sort((a, b) => a.targetOdometer - b.targetOdometer);
-  completedReminders.sort((a, b) => a.targetOdometer - b.targetOdometer);
+  const sortedActive = sortBy(activeReminders, "targetOdometer");
+  const sortedCompleted = sortBy(completedReminders, "targetOdometer");
 
-  const displayedReminders = tab === "active" ? activeReminders : completedReminders;
+  const displayedReminders = tab === "active" ? sortedActive : sortedCompleted;
 
   return (
     <Card className="overflow-hidden">
@@ -191,6 +200,21 @@ export function MaintenanceRemindersCard({
                       <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums truncate mt-0.5">
                         {rem.displayRange}
                       </p>
+                      {!rem.isCompleted && rem.remainingKm !== null && (
+                        <p
+                          className={`text-[11px] font-medium tabular-nums mt-0.5 ${
+                            rem.remainingKm <= 0
+                              ? "text-destructive"
+                              : rem.remainingKm <= 200
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-teal-600 dark:text-teal-400"
+                          }`}
+                        >
+                          {rem.remainingKm <= 0
+                            ? `Overdue (${Math.abs(rem.remainingKm).toLocaleString()} ${rem.unit})`
+                            : `In ${rem.remainingKm.toLocaleString()} ${rem.unit}`}
+                        </p>
+                      )}
                     </div>
 
                     <div className="shrink-0">

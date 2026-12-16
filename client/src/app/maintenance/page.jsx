@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
-import { useVehicles } from "@/hooks/use-vehicles-query";
+import React, { useState, useMemo, useEffect } from "react";
+import debounce from "lodash/debounce";
+import flatMap from "lodash/flatMap";
+import get from "lodash/get";
+import { useDefaultVehicle } from "@/hooks/use-vehicles-query";
 import {
-  useMaintenanceLogs,
+  useMaintenanceStats,
+  useMaintenanceMonthly,
+  useInfiniteMaintenanceLogs,
   useUpcomingServices,
   useAddMaintenance,
   useUpdateMaintenance,
@@ -22,13 +27,61 @@ import { useToast } from "@/components/ui/use-toast";
 
 export default function MaintenancePage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sortField, setSortField] = useState("date");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [monthlyPage, setMonthlyPage] = useState(1);
 
-  const { data: vehicles = [], isLoading: isVehiclesLoading } = useVehicles();
-  const { data: maintenanceLogs = [], isLoading: isLogsLoading } = useMaintenanceLogs(null);
-  const { data: upcomingServices = [], isLoading: isRemindersLoading } = useUpcomingServices();
+  const debouncedSetSearch = useMemo(
+    () => debounce((value) => setDebouncedSearch(value), 300),
+    []
+  );
 
-  const isLoading = isLogsLoading || isVehiclesLoading || isRemindersLoading;
+  useEffect(() => {
+    return () => debouncedSetSearch.cancel();
+  }, [debouncedSetSearch]);
+
+  const handleSearchChange = (value) => {
+    setSearchQuery(value);
+    debouncedSetSearch(value);
+  };
+
+  const { defaultVehicle, defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
+  const { data: maintenanceStats, isLoading: isStatsLoading } = useMaintenanceStats(defaultVehicleId);
+  const {
+    data: maintenanceMonthly,
+    isLoading: isMonthlyLoading,
+    isFetching: isMonthlyFetching,
+  } = useMaintenanceMonthly({ vehicleId: defaultVehicleId, page: monthlyPage, limit: 6 });
+  const {
+    data: maintenanceLogsData,
+    isLoading: isLogsLoading,
+    isFetching: isLogsFetching,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteMaintenanceLogs({
+    vehicleId: defaultVehicleId,
+    search: debouncedSearch,
+    category: selectedCategory,
+    month: monthFilter,
+    sortBy: sortField,
+    sortOrder,
+    limit: 10,
+  });
+  const { data: upcomingServices, isLoading: isRemindersLoading } = useUpcomingServices(defaultVehicleId);
+
+  const waitingForVehicle = !defaultVehicleId && isDefaultVehicleLoading;
+  const statsLoading = waitingForVehicle || isStatsLoading;
+  const monthlyLoading = waitingForVehicle || isMonthlyLoading;
+  const remindersLoading = waitingForVehicle || isRemindersLoading;
+  const logsLoading = waitingForVehicle || isLogsLoading;
+
+  const maintenanceLogs = flatMap(get(maintenanceLogsData, "pages", []), (page) => get(page, "logs", []));
+  const totalLogsCount = get(maintenanceLogsData, "pages[0].pagination.total", 0);
+  const activeVehicles = defaultVehicle ? [defaultVehicle] : [];
 
   const addMaintenanceMutation = useAddMaintenance();
   const updateMaintenanceMutation = useUpdateMaintenance();
@@ -133,61 +186,56 @@ export default function MaintenancePage() {
     }
   };
 
-  // Filter maintenance records
-  const filteredLogs = maintenanceLogs.filter((item) => {
-    const matchesCategory = selectedCategory === "all" || item.category === selectedCategory;
-
-    const matchesSearch =
-      !searchQuery ||
-      item.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.serviceProvider?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.notes?.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchesCategory && matchesSearch;
-  });
-
   return (
     <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8 pb-12">
       {/* Header Banner */}
       <MaintenanceHeader onLogMaintenance={handleOpenAddModal} />
 
       {/* Summary KPI Cards */}
-      <MaintenanceStatCards
-        maintenanceLogs={filteredLogs}
-        upcomingServices={upcomingServices}
-        isLoading={isLoading}
-      />
+      <MaintenanceStatCards stats={maintenanceStats} isLoading={statsLoading} />
 
       {/* Upcoming Reminders Card */}
       <MaintenanceRemindersCard
         upcomingServices={upcomingServices}
-        vehicles={vehicles}
-        isLoading={isLoading}
+        vehicles={activeVehicles}
+        isLoading={remindersLoading}
         onCompleteReminder={handleCompleteReminder}
         onUndoReminder={handleUndoReminder}
       />
 
       {/* Monthly Expenditure Bar Chart & Avg Cost */}
       <MaintenanceMonthlyChart
-        maintenanceLogs={filteredLogs}
-        isLoading={isLoading}
+        data={maintenanceMonthly}
+        isLoading={monthlyLoading}
+        isFetching={isMonthlyFetching}
+        onPageChange={setMonthlyPage}
       />
 
       {/* Filter and Search Bar */}
       <MaintenanceFilters
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
+        monthFilter={monthFilter}
+        onMonthChange={setMonthFilter}
+        sortField={sortField}
+        onSortFieldChange={setSortField}
+        sortOrder={sortOrder}
+        onSortOrderChange={setSortOrder}
       />
 
       {/* Maintenance Logs History */}
       <MaintenanceLogsList
-        logs={filteredLogs}
-        isLoading={isLoading}
+        logs={maintenanceLogs}
+        totalCount={totalLogsCount}
+        isLoading={logsLoading}
+        isFetching={isLogsFetching}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        hasActiveFilters={Boolean(debouncedSearch || monthFilter || selectedCategory !== "all")}
+        onLoadMore={fetchNextPage}
         onView={handleOpenViewModal}
-        onEdit={handleOpenEditModal}
-        onDelete={handleOpenDeleteModal}
         onLogMaintenance={handleOpenAddModal}
       />
 
@@ -196,7 +244,7 @@ export default function MaintenancePage() {
         open={isViewDialogOpen}
         onOpenChange={setIsViewDialogOpen}
         maintenance={maintenanceToView}
-        vehicles={vehicles}
+        vehicles={activeVehicles}
         onEdit={handleOpenEditModal}
         onDelete={handleOpenDeleteModal}
       />
@@ -205,7 +253,7 @@ export default function MaintenancePage() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         maintenanceToEdit={maintenanceToEdit}
-        vehicles={vehicles}
+        vehicles={activeVehicles}
         onSubmit={handleSubmitMaintenance}
       />
 

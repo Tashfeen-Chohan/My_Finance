@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,35 @@ import { CATEGORY_LABELS } from "@/constants/maintenance";
 
 export function MaintenanceLogsList({
   logs = [],
+  totalCount = 0,
   isLoading = false,
+  isFetching = false,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  hasActiveFilters = false,
+  onLoadMore,
   onView,
   onLogMaintenance,
 }) {
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) {
+          onLoadMore?.();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+
   return (
     <Card className="overflow-hidden">
       <CardHeader className="p-4 sm:p-5 border-b border-border flex flex-row items-center justify-between gap-3 space-y-0">
@@ -37,12 +63,12 @@ export function MaintenanceLogsList({
           <BadgeSkeleton className="h-6 w-16" />
         ) : (
           <Badge variant="secondary" className="text-xs font-medium tabular-nums shrink-0">
-            {logs.length} {logs.length === 1 ? "entry" : "entries"}
+            {totalCount} {totalCount === 1 ? "entry" : "entries"}
           </Badge>
         )}
       </CardHeader>
 
-      <CardContent className="p-3 sm:p-6 bg-secondary/15 dark:bg-black/25">
+      <CardContent className={`p-3 sm:p-6 bg-secondary/15 dark:bg-black/25 transition-opacity ${isFetching && !isFetchingNextPage ? "opacity-65" : "opacity-100"}`}>
         {isLoading ? (
           <MaintenanceLogsListSkeleton />
         ) : logs.length > 0 ? (
@@ -239,20 +265,30 @@ export function MaintenanceLogsList({
                 </div>
               );
             })}
+
+            <div ref={loadMoreRef}>
+              {isFetchingNextPage && <MaintenanceLogsListSkeleton count={5} />}
+            </div>
           </div>
         ) : (
           <div className="p-10 text-center">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-muted-foreground mb-3">
               <Wrench className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-semibold text-foreground">No maintenance records</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              {hasActiveFilters ? "No matching maintenance records" : "No maintenance records"}
+            </h3>
             <p className="text-muted-foreground text-xs sm:text-sm max-w-sm mx-auto mt-1 mb-5">
-              Log oil changes, repairs, and services to keep track of your vehicle health.
+              {hasActiveFilters
+                ? "Try adjusting your search query, category, or month filter."
+                : "Log oil changes, repairs, and services to keep track of your vehicle health."}
             </p>
-            <Button onClick={onLogMaintenance} size="sm" className="gap-1.5 font-medium">
-              <Plus className="h-4 w-4" />
-              Log First Maintenance
-            </Button>
+            {!hasActiveFilters && (
+              <Button onClick={onLogMaintenance} size="sm" className="gap-1.5 font-medium">
+                <Plus className="h-4 w-4" />
+                Log First Maintenance
+              </Button>
+            )}
           </div>
         )}
       </CardContent>
