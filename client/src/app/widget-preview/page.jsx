@@ -1,13 +1,22 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import get from "lodash/get";
 import { useVehicles, useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
-import { useFuelExpenses } from "@/hooks/use-fuel-query";
-import { useUpcomingServices } from "@/hooks/use-maintenance-query";
+import { useFuelExpenses, useFuelGauge } from "@/hooks/use-fuel-query";
 import { usePreferences } from "@/hooks/use-preferences-query";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
 import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
-import { Droplet, Wrench } from "lucide-react";
+import { Droplet, Gauge, Wrench } from "lucide-react";
+
+const TIER_COLOR_MAP = {
+  empty: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.10)" },
+  no_refill: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.10)" },
+  reserve: { main: "#F59E0B", ambient: "rgba(245, 158, 11, 0.10)" },
+  moderate: { main: "#0EA5E9", ambient: "rgba(14, 165, 233, 0.09)" },
+  good: { main: "#14B8A6", ambient: "rgba(20, 184, 166, 0.09)" },
+  full: { main: "#10B981", ambient: "rgba(16, 185, 129, 0.09)" },
+};
 
 function formatNumber(n) {
   return Number(n || 0).toLocaleString("en-US");
@@ -23,7 +32,15 @@ function formatRefillAge(dateValue) {
   return `${days}d ago`;
 }
 
-// 1:1 mirror of FuelGaugeBitmapRenderer.render(data) (480x310 Canvas)
+function formatReminderRange(rem, unit) {
+  if (!rem) return "Not set";
+  if (rem.minOdometer && rem.maxOdometer && rem.minOdometer !== rem.maxOdometer) {
+    return `${formatNumber(rem.minOdometer)}–${formatNumber(rem.maxOdometer)} ${unit}`;
+  }
+  return `${formatNumber(rem.targetOdometer)} ${unit}`;
+}
+
+// 1:1 mirror of FuelGaugeBitmapRenderer.render(data) (580x340 Canvas)
 function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }) {
   const canvasRef = useRef(null);
 
@@ -33,13 +50,14 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const width = 480;
-    const height = 310;
+    const width = 580;
+    const height = 340;
     ctx.clearRect(0, 0, width, height);
 
     const cx = width / 2;
-    const cy = 205;
+    const cy = 200;
     const radius = 152;
+    const tierStyle = get(TIER_COLOR_MAP, data.fuelTier, TIER_COLOR_MAP.good);
 
     // 1. Subtle Outer Bezel Ring
     ctx.beginPath();
@@ -72,7 +90,7 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     ctx.lineCap = "round";
     ctx.stroke();
 
-    // 4. Reserve Zone Highlight
+    // Reserve Zone Highlight on Left (E side, matching web Digital Meter)
     const reserveRatio = Math.max(0, Math.min(1, data.reserveDistance / Math.max(1, data.fullTankDistance)));
     const reserveSweep = reserveRatio * Math.PI;
     if (reserveSweep > 0) {
@@ -84,7 +102,7 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
       ctx.stroke();
     }
 
-    // 5. Active Fuel Arc
+    // 4. Active Fuel Arc
     const fuelSweep = (data.fuelPercent / 100) * Math.PI;
     if (fuelSweep > 0) {
       ctx.beginPath();
@@ -97,7 +115,8 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
         const grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
         grad.addColorStop(0, "#EF4444");
         grad.addColorStop(0.25, "#F59E0B");
-        grad.addColorStop(0.55, "#14B8A6");
+        grad.addColorStop(0.5, "#0EA5E9");
+        grad.addColorStop(0.75, "#14B8A6");
         grad.addColorStop(1, "#10B981");
         ctx.strokeStyle = grad;
       }
@@ -106,18 +125,26 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
       ctx.stroke();
     }
 
-    // 6. Tapered Needle & Metallic Center Hub
+    // 5. Sleek Slender White Lance Needle & Metallic Center Hub
     const needleRad = ((180 + (data.fuelPercent / 100) * 180) * Math.PI) / 180;
-    const tipX = cx + (radius - 26) * Math.cos(needleRad);
-    const tipY = cy + (radius - 26) * Math.sin(needleRad);
+    const tipR = radius - 20;
+    const tipX = cx + tipR * Math.cos(needleRad);
+    const tipY = cy + tipR * Math.sin(needleRad);
+    const perpX = -Math.sin(needleRad);
+    const perpY = Math.cos(needleRad);
+    const halfBase = 4.2;
 
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
+    ctx.moveTo(cx + halfBase * perpX, cy + halfBase * perpY);
     ctx.lineTo(tipX, tipY);
-    ctx.strokeStyle = "#F8FAFC";
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
-    ctx.stroke();
+    ctx.lineTo(cx - halfBase * perpX, cy - halfBase * perpY);
+    ctx.closePath();
+    ctx.fillStyle = "#F8FAFC";
+    ctx.shadowColor = "rgba(255, 255, 255, 0.45)";
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.restore();
 
     ctx.beginPath();
     ctx.arc(cx, cy, 13, 0, Math.PI * 2);
@@ -132,7 +159,7 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     ctx.fillStyle = "#F8FAFC";
     ctx.fill();
 
-    // 7. E / 1/2 / F Labels
+    // 6. E / 1/2 / F Labels
     ctx.textAlign = "center";
     ctx.font = "bold 22px sans-serif";
     ctx.fillStyle = "#EF4444";
@@ -146,24 +173,23 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     ctx.fillStyle = "#14B8A6";
     ctx.fillText("F", cx + radius + 8, cy + 34);
 
-    // 8. Center Digital Percentage & Remaining
-    const statusColor =
-      data.status === "empty" || data.status === "no_refill"
-        ? "#EF4444"
-        : data.status === "reserve"
-          ? "#F59E0B"
-          : "#14B8A6";
-
+    // 7. Center Digital Percentage, Remaining & Vehicle Name
     ctx.font = "bold 52px sans-serif";
-    ctx.fillStyle = statusColor;
+    ctx.fillStyle = tierStyle.main;
     ctx.fillText(`${data.fuelPercent}%`, cx, cy + 56);
 
     ctx.font = "22px sans-serif";
     ctx.fillStyle = "#94A3B8";
     ctx.fillText(`${formatNumber(data.kmRemaining)} ${data.unit} remaining`, cx, cy + 88);
+
+    if (data.vehicleName) {
+      ctx.font = "bold 21px sans-serif";
+      ctx.fillStyle = "#CBD5E1";
+      ctx.fillText(data.vehicleName, cx, cy + 122);
+    }
   }, [data]);
 
-  return <canvas ref={canvasRef} width={480} height={310} className={className} />;
+  return <canvas ref={canvasRef} width={580} height={340} className={className} />;
 }
 
 // 1:1 mirror of FuelGaugeBitmapRenderer.renderLedBar(data) (640x28 Canvas)
@@ -232,170 +258,102 @@ function ActionChip({ label, primary = false, disabled = false, activeText = fal
 
 export default function WidgetPreviewPage() {
   const { defaultVehicleId } = useDefaultVehicle();
-  const { data: vehicles = [], refetch: refetchVehicles, isFetching } = useVehicles();
-  const { data: fuelExpenses = [] } = useFuelExpenses(null);
-  const { data: upcomingServices = [], refetch: refetchUpcoming } = useUpcomingServices(defaultVehicleId);
+  const { data: fuelGauge, refetch: refetchGauge, isFetching } = useFuelGauge(defaultVehicleId);
+  const { data: vehicles = [] } = useVehicles();
+  const { data: fuelExpenses = [] } = useFuelExpenses(defaultVehicleId);
   const { data: preferences = DEFAULT_PREFERENCES } = usePreferences();
   const updateVehicleOdometer = useUpdateVehicleOdometer();
 
   const [isOdometerOpen, setIsOdometerOpen] = useState(false);
 
-  const latestRefill = fuelExpenses.find((item) => !item.isLocked && item.isFullTank);
   const activeVehicle =
-    vehicles.find((v) => (v.id || v._id) === latestRefill?.vehicleId) ||
+    vehicles.find((v) => (v.id || v._id) === defaultVehicleId) ||
     vehicles.find((v) => v.isDefault) ||
     vehicles[0] ||
     null;
 
-  const unit = activeVehicle?.mileageUnit || "km";
-  const fullTankDistance = Number(preferences?.fullTankDistance) || DEFAULT_PREFERENCES.fullTankDistance;
-  const reserveDistance = Number(preferences?.reserveDistance) || DEFAULT_PREFERENCES.reserveDistance;
-  const refillOdometer = Number(latestRefill?.odometer ?? activeVehicle?.currentOdometer ?? 0);
-  const liveOdometer = Math.max(refillOdometer, Number(activeVehicle?.currentOdometer ?? refillOdometer));
-  const reserveTrigger = Math.max(1, fullTankDistance - reserveDistance);
-  const expectedReserveOdometer = refillOdometer + reserveTrigger;
-  const expectedEmptyOdometer = refillOdometer + fullTankDistance;
-
-  const kmDriven = Math.max(0, liveOdometer - refillOdometer);
-  const kmRemaining = latestRefill ? Math.max(0, fullTankDistance - kmDriven) : 0;
-  const kmToReserve = Math.max(0, expectedReserveOdometer - liveOdometer);
-  const fuelPercent = latestRefill
-    ? Math.max(0, Math.min(100, Math.round((kmRemaining / fullTankDistance) * 100)))
-    : 0;
-
-  const status = !latestRefill
-    ? "no_refill"
-    : kmRemaining <= 0
-      ? "empty"
-      : kmRemaining <= reserveDistance
-        ? "reserve"
-        : "healthy";
-
-  const statusLabel =
-    status === "no_refill"
-      ? "No Full Tank Refill"
-      : status === "empty"
-        ? "Empty / Refill Now"
-        : status === "reserve"
-          ? "Reserve Zone"
-          : "Healthy Range";
-
-  const accent =
-    status === "empty" || status === "no_refill"
-      ? "#EF4444"
-      : status === "reserve"
-        ? "#F59E0B"
-        : "#14B8A6";
-
   const data = {
-    vehicleId: activeVehicle?.id || activeVehicle?._id || "",
-    vehicleName: activeVehicle?.name || "My Vehicle",
-    unit,
-    hasFullTankRefill: Boolean(latestRefill),
-    currentOdometer: liveOdometer,
-    refillOdometer,
-    refillDate: latestRefill?.date || null,
-    stationName: latestRefill?.stationName || null,
-    fullTankDistance,
-    reserveDistance,
-    kmDriven,
-    kmToReserve,
-    kmRemaining,
-    fuelPercent,
-    expectedReserveOdometer,
-    expectedEmptyOdometer,
-    status,
-    statusLabel,
+    vehicleId: get(fuelGauge, "vehicleId", defaultVehicleId || ""),
+    vehicleName: get(fuelGauge, "vehicleName", get(activeVehicle, "name", "My Vehicle")),
+    unit: get(fuelGauge, "unit", get(activeVehicle, "mileageUnit", "km")),
+    hasFullTankRefill: Boolean(get(fuelGauge, "hasFullTankRefill")),
+    currentOdometer: get(fuelGauge, "currentOdometer", 0),
+    refillOdometer: get(fuelGauge, "refillOdometer", 0),
+    refillDate: get(fuelGauge, "refillDate", null),
+    stationName: get(fuelGauge, "stationName", null),
+    fullTankDistance: get(fuelGauge, "fullTankDistance", DEFAULT_PREFERENCES.fullTankDistance),
+    reserveDistance: get(fuelGauge, "reserveDistance", DEFAULT_PREFERENCES.reserveDistance),
+    kmDriven: get(fuelGauge, "kmDriven", 0),
+    kmToReserve: get(fuelGauge, "kmToReserve", 0),
+    kmRemaining: get(fuelGauge, "kmRemaining", 0),
+    fuelPercent: get(fuelGauge, "fuelPercent", 0),
+    expectedReserveOdometer: get(fuelGauge, "expectedReserveOdometer", 0),
+    expectedEmptyOdometer: get(fuelGauge, "expectedEmptyOdometer", 0),
+    status: get(fuelGauge, "status", "healthy"),
+    fuelTier: get(fuelGauge, "fuelTier", "good"),
+    statusLabel: get(fuelGauge, "statusLabel", "Good Range"),
   };
 
+  const unit = data.unit;
+  const accent = get(TIER_COLOR_MAP, `${data.fuelTier}.main`, TIER_COLOR_MAP.good.main);
   const syncedLabel = "Synced Just Now";
-  const refillMetaParts = [`Refill ${formatNumber(data.refillOdometer)} ${unit}`];
-  if (data.stationName) refillMetaParts.push(data.stationName);
-  const age = formatRefillAge(data.refillDate);
-  if (age) refillMetaParts.push(age);
-  const refillHeaderMeta = refillMetaParts.join(" • ");
+  const refillAge = formatRefillAge(data.refillDate);
+  const rightMeta = [data.stationName, refillAge].filter(Boolean).join(" • ");
 
-  // Extract only the 2 main reminders for the active vehicle: Next Oil Change & Next Service
-  const vehicleUpcoming = upcomingServices.filter(
-    (item) => !data.vehicleId || item.vehicleId === data.vehicleId
-  );
-
-  let nextOilChange = null;
-  let nextService = null;
-
-  for (const item of vehicleUpcoming) {
-    const oilMin = item.nextOilChangeOdometerMin ?? (item.nextOilChangeOdometerMax ? null : item.nextOilChangeOdometer);
-    const oilMax = item.nextOilChangeOdometerMax ?? (item.nextOilChangeOdometerMin ? null : item.nextOilChangeOdometer);
-    if (!item.isOilChangeCompleted && (oilMin || oilMax)) {
-      const target = Number(oilMin || oilMax || 0);
-      if (!nextOilChange || target < nextOilChange.target) {
-        nextOilChange = {
-          target,
-          rangeLabel:
-            oilMin && oilMax && oilMin !== oilMax
-              ? `${formatNumber(oilMin)}–${formatNumber(oilMax)} ${unit}`
-              : `${formatNumber(target)} ${unit}`,
-          remaining: target - liveOdometer,
-        };
-      }
-    }
-
-    const svcMin = item.nextServiceOdometerMin ?? (item.nextServiceOdometerMax ? null : item.nextServiceOdometer);
-    const svcMax = item.nextServiceOdometerMax ?? (item.nextServiceOdometerMin ? null : item.nextServiceOdometer);
-    if (!item.isServiceCompleted && (svcMin || svcMax)) {
-      const target = Number(svcMin || svcMax || 0);
-      if (!nextService || target < nextService.target) {
-        nextService = {
-          target,
-          rangeLabel:
-            svcMin && svcMax && svcMin !== svcMax
-              ? `${formatNumber(svcMin)}–${formatNumber(svcMax)} ${unit}`
-              : `${formatNumber(target)} ${unit}`,
-          remaining: target - liveOdometer,
-        };
-      }
-    }
-  }
+  const nextOilChange = get(fuelGauge, "upcomingReminders.nextOilChange", null);
+  const nextService = get(fuelGauge, "upcomingReminders.nextService", null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-12">
       <div className="space-y-1">
-        <h1 className="text-xl font-bold">Android Widget Preview (v1.2.0)</h1>
+        <h1 className="text-xl font-bold">Android Widget Preview (Digital Meter)</h1>
         <p className="text-xs text-muted-foreground">
-          1:1 simulation of the Full-Height RideLedger • Fuel Gauge widget using live vehicle &amp; fuel data.
+          1:1 simulation of the Full-Height RideLedger • Digital Meter widget using live vehicle &amp; fuel data.
         </p>
       </div>
 
       {/* Simulated Android Phone Home Screen Frame */}
-      <div className="mx-auto w-[360px] rounded-[34px] border-4 border-zinc-800 bg-gradient-to-b from-slate-900 via-zinc-950 to-black p-4 shadow-2xl">
+      <div className="mx-auto w-[360px] max-w-full rounded-[34px] border-4 border-zinc-800 bg-gradient-to-b from-slate-900 via-zinc-950 to-black p-4 shadow-2xl">
         <div className="mx-auto mb-4 h-1.5 w-16 rounded-full bg-zinc-700" />
 
         <div
           className="w-full min-h-[540px] rounded-[22px] p-[16px] flex flex-col gap-[12px]"
           style={{ backgroundColor: "#0B0D11" }}
         >
-          {/* Header */}
-          <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="text-[15px] font-bold truncate" style={{ color: "#F8FAFC" }}>
-                {data.vehicleName} • Live Gauge
+          {/* Header: Row 1 ([Icon] Digital Meter <-> Status Badge), Row 2 (Full tank <-> Station) */}
+          <div className="space-y-[6px]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Gauge className="h-4 w-4 shrink-0" style={{ color: "#14B8A6" }} />
+                <span className="text-[15px] font-bold truncate" style={{ color: "#F8FAFC" }}>
+                  Digital Meter
+                </span>
               </div>
-              <div className="text-[11px] truncate" style={{ color: "#94A3B8" }}>
-                {refillHeaderMeta}
-              </div>
+              <span
+                className="rounded-[8px] px-[8px] py-[4px] text-[10px] font-bold shrink-0"
+                style={{ backgroundColor: "#1F2937", color: accent }}
+              >
+                {data.statusLabel}
+              </span>
             </div>
-            <span
-              className="rounded-[8px] px-[8px] py-[4px] text-[10px] font-bold shrink-0"
-              style={{ backgroundColor: "#1F2937", color: accent }}
-            >
-              {data.statusLabel}
-            </span>
+
+            <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: "#94A3B8" }}>
+              <span className="tabular-nums truncate">
+                Full tank {formatNumber(data.refillOdometer)} {unit}
+              </span>
+              {rightMeta && (
+                <span className="truncate text-right">{rightMeta}</span>
+              )}
+            </div>
           </div>
 
           {/* Full-width Meter */}
           <div
-            className="w-full h-[190px] rounded-[16px] p-[8px] flex items-center justify-center"
-            style={{ backgroundColor: "#151922" }}
+            className="w-full h-[190px] rounded-[16px] overflow-hidden flex items-center justify-center"
+            style={{
+              backgroundColor: "#151922",
+              backgroundImage: `linear-gradient(to bottom, ${get(TIER_COLOR_MAP, `${data.fuelTier}.ambient`, TIER_COLOR_MAP.good.ambient)}, rgba(21, 25, 34, 0) 65%)`,
+            }}
           >
             <AndroidGaugeCanvas data={data} />
           </div>
@@ -459,29 +417,29 @@ export default function WidgetPreviewPage() {
           <div className="grid grid-cols-2 gap-[6px]">
             <div className="rounded-[12px] p-[10px]" style={{ backgroundColor: "#151922" }}>
               <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "#94A3B8" }}>
-                <Droplet className="h-3 w-3 shrink-0" style={{ color: "#F59E0B" }} />
+                <Droplet className="h-3 w-3 shrink-0" style={{ color: "#14B8A6" }} />
                 <span>Next Oil Change</span>
               </div>
               <div className="text-[11px] font-bold tabular-nums mt-0.5 truncate" style={{ color: "#F8FAFC" }}>
-                {nextOilChange ? nextOilChange.rangeLabel : "Not set"}
+                {formatReminderRange(nextOilChange, unit)}
               </div>
               <div
                 className="text-[10px] tabular-nums"
                 style={{
                   color: !nextOilChange
                     ? "#64748B"
-                    : nextOilChange.remaining <= 0
+                    : nextOilChange.kmRemaining <= 0
                       ? "#EF4444"
-                      : nextOilChange.remaining <= 200
+                      : nextOilChange.kmRemaining <= 200
                         ? "#F59E0B"
                         : "#14B8A6",
                 }}
               >
                 {!nextOilChange
                   ? "No target"
-                  : nextOilChange.remaining <= 0
-                    ? `Overdue (${formatNumber(Math.abs(nextOilChange.remaining))} ${unit})`
-                    : `In ${formatNumber(nextOilChange.remaining)} ${unit}`}
+                  : nextOilChange.kmRemaining <= 0
+                    ? `Overdue (${formatNumber(Math.abs(nextOilChange.kmRemaining))} ${unit})`
+                    : `In ${formatNumber(nextOilChange.kmRemaining)} ${unit}`}
               </div>
             </div>
 
@@ -491,32 +449,32 @@ export default function WidgetPreviewPage() {
                 <span>Next Service</span>
               </div>
               <div className="text-[11px] font-bold tabular-nums mt-0.5 truncate" style={{ color: "#F8FAFC" }}>
-                {nextService ? nextService.rangeLabel : "Not set"}
+                {formatReminderRange(nextService, unit)}
               </div>
               <div
                 className="text-[10px] tabular-nums"
                 style={{
                   color: !nextService
                     ? "#64748B"
-                    : nextService.remaining <= 0
+                    : nextService.kmRemaining <= 0
                       ? "#EF4444"
-                      : nextService.remaining <= 200
+                      : nextService.kmRemaining <= 200
                         ? "#F59E0B"
                         : "#0EA5E9",
                 }}
               >
                 {!nextService
                   ? "No target"
-                  : nextService.remaining <= 0
-                    ? `Overdue (${formatNumber(Math.abs(nextService.remaining))} ${unit})`
-                    : `In ${formatNumber(nextService.remaining)} ${unit}`}
+                  : nextService.kmRemaining <= 0
+                    ? `Overdue (${formatNumber(Math.abs(nextService.kmRemaining))} ${unit})`
+                    : `In ${formatNumber(nextService.kmRemaining)} ${unit}`}
               </div>
             </div>
           </div>
 
           <div className="flex-1" />
 
-          {/* Bottom Bar: Synced time (left) & Refresh (with loading state) + Update (right) */}
+          {/* Bottom Bar: Synced time (left) & Refresh + Update (right) */}
           <div className="flex items-center gap-[6px]">
             <div className="flex-1 text-[11px]" style={{ color: "#94A3B8" }}>
               {syncedLabel}
@@ -525,10 +483,7 @@ export default function WidgetPreviewPage() {
               label={isFetching ? "⟳ Syncing..." : "↻ Refresh"}
               disabled={isFetching}
               activeText={isFetching}
-              onClick={() => {
-                refetchVehicles();
-                refetchUpcoming();
-              }}
+              onClick={() => refetchGauge()}
             />
             <ActionChip label="Update" primary onClick={() => setIsOdometerOpen(true)} />
           </div>

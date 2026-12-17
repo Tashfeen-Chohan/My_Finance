@@ -67,6 +67,7 @@ data class FuelGaugeData(
     val expectedReserveOdometer: Long,
     val expectedEmptyOdometer: Long,
     val status: String,
+    val fuelTier: String = "good",
     val statusLabel: String,
     val nextOilChange: WidgetReminderTarget? = null,
     val nextService: WidgetReminderTarget? = null,
@@ -91,6 +92,7 @@ data class FuelGaugeData(
         put("expectedReserveOdometer", expectedReserveOdometer)
         put("expectedEmptyOdometer", expectedEmptyOdometer)
         put("status", status)
+        put("fuelTier", fuelTier)
         put("statusLabel", statusLabel)
         put("upcomingReminders", JSONObject().apply {
             put("nextOilChange", nextOilChange?.toJson() ?: JSONObject.NULL)
@@ -99,8 +101,23 @@ data class FuelGaugeData(
     }.toString()
 
     companion object {
+        private fun resolveTier(status: String, fuelPercent: Int, explicitTier: String?): String {
+            if (!explicitTier.isNullOrBlank()) return explicitTier
+            return when {
+                status == "no_refill" -> "no_refill"
+                status == "empty" -> "empty"
+                status == "reserve" -> "reserve"
+                fuelPercent >= 80 -> "full"
+                fuelPercent >= 50 -> "good"
+                else -> "moderate"
+            }
+        }
+
         fun fromJson(json: JSONObject): FuelGaugeData {
             val remindersObj = json.optJSONObject("upcomingReminders")
+            val fuelPct = json.optInt("fuelPercent", 0).coerceIn(0, 100)
+            val status = json.optString("status", "healthy")
+            val tier = resolveTier(status, fuelPct, json.optString("fuelTier", "").ifBlank { null })
             return FuelGaugeData(
                 vehicleId = json.optString("vehicleId", ""),
                 vehicleName = json.optString("vehicleName", "Vehicle"),
@@ -117,11 +134,12 @@ data class FuelGaugeData(
                 kmDriven = json.optLong("kmDriven", 0L),
                 kmToReserve = json.optLong("kmToReserve", 0L),
                 kmRemaining = json.optLong("kmRemaining", 0L),
-                fuelPercent = json.optInt("fuelPercent", 0).coerceIn(0, 100),
+                fuelPercent = fuelPct,
                 expectedReserveOdometer = json.optLong("expectedReserveOdometer", 0L),
                 expectedEmptyOdometer = json.optLong("expectedEmptyOdometer", 0L),
-                status = json.optString("status", "healthy"),
-                statusLabel = json.optString("statusLabel", "Healthy Range"),
+                status = status,
+                fuelTier = tier,
+                statusLabel = json.optString("statusLabel", "Good Range"),
                 nextOilChange = WidgetReminderTarget.fromJson(remindersObj?.optJSONObject("nextOilChange")),
                 nextService = WidgetReminderTarget.fromJson(remindersObj?.optJSONObject("nextService")),
             )

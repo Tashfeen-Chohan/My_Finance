@@ -39,6 +39,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.rideledger.fuelwidget.R
 import com.rideledger.fuelwidget.data.FuelGaugeData
 import com.rideledger.fuelwidget.data.WidgetPrefs
 import com.rideledger.fuelwidget.data.WidgetReminderTarget
@@ -59,15 +60,18 @@ private object WidgetColors {
     val textMuted = Color(0xFF94A3B8)
     val textSubtle = Color(0xFF64748B)
     val teal = Color(0xFF14B8A6)
+    val emerald = Color(0xFF10B981)
     val sky = Color(0xFF0EA5E9)
     val amber = Color(0xFFF59E0B)
     val red = Color(0xFFEF4444)
     val pillBg = Color(0xFF1F2937)
 }
 
-private fun statusColor(status: String): Color = when (status) {
+private fun tierColor(fuelTier: String): Color = when (fuelTier) {
     "empty", "no_refill" -> WidgetColors.red
     "reserve" -> WidgetColors.amber
+    "moderate" -> WidgetColors.sky
+    "full" -> WidgetColors.emerald
     else -> WidgetColors.teal
 }
 
@@ -88,11 +92,12 @@ private fun formatRefillAge(refillDateIso: String?): String? {
     }
 }
 
-private fun formatRefillHeaderMeta(data: FuelGaugeData): String {
-    val parts = mutableListOf("Refill ${formatNumber(data.refillOdometer)} ${data.unit}")
-    data.stationName?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-    formatRefillAge(data.refillDate)?.let { parts.add(it) }
-    return parts.joinToString(" • ")
+private fun formatRefillRightMeta(data: FuelGaugeData): String? {
+    val parts = listOfNotNull(
+        data.stationName?.takeIf { it.isNotBlank() },
+        formatRefillAge(data.refillDate),
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" • ")
 }
 
 @Composable
@@ -108,7 +113,7 @@ private fun UnconfiguredWidgetCard(context: Context) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "RideLedger Fuel Gauge",
+            text = "RideLedger Digital Meter",
             style = TextStyle(
                 color = ColorProvider(WidgetColors.textPrimary),
                 fontSize = 15.sp,
@@ -265,7 +270,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                 return@provideContent
             }
 
-            val accent = statusColor(data.status)
+            val accent = tierColor(data.fuelTier)
             val gaugeBitmap = FuelGaugeBitmapRenderer.render(data)
             val ledBarBitmap = FuelGaugeBitmapRenderer.renderLedBar(data)
 
@@ -276,42 +281,67 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                     .cornerRadius(22.dp)
                     .padding(16.dp),
             ) {
-                // 1. Header: Vehicle Name + Status Badge + Refill • Station • d ago
-                Row(
+                // 1. Header: Row 1 ([Icon] Digital Meter <-> Badge), Row 2 (Full tank <-> Station)
+                Column(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(bottom = 12.dp)
+                        .clickable(actionStartActivity(buildWebAppIntent(context))),
                 ) {
-                    Column(
-                        modifier = GlanceModifier
-                            .defaultWeight()
-                            .clickable(actionStartActivity(buildWebAppIntent(context))),
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "${data.vehicleName} • Live Gauge",
-                            style = TextStyle(
-                                color = ColorProvider(WidgetColors.textPrimary),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-                        Text(
-                            text = formatRefillHeaderMeta(data),
-                            style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 11.sp),
-                        )
+                        Row(
+                            modifier = GlanceModifier.defaultWeight(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_gauge),
+                                contentDescription = null,
+                                modifier = GlanceModifier.width(16.dp).height(16.dp),
+                            )
+                            Spacer(modifier = GlanceModifier.width(6.dp))
+                            Text(
+                                text = "Digital Meter",
+                                style = TextStyle(
+                                    color = ColorProvider(WidgetColors.textPrimary),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                        }
+
+                        Box(
+                            modifier = GlanceModifier
+                                .background(WidgetColors.pillBg)
+                                .cornerRadius(8.dp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = data.statusLabel,
+                                style = TextStyle(color = ColorProvider(accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            )
+                        }
                     }
 
-                    Box(
-                        modifier = GlanceModifier
-                            .background(WidgetColors.pillBg)
-                            .cornerRadius(8.dp)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = data.statusLabel,
-                            style = TextStyle(color = ColorProvider(accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            text = "Full tank ${formatNumber(data.refillOdometer)} ${data.unit}",
+                            style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 11.sp),
+                            modifier = GlanceModifier.defaultWeight(),
                         )
+                        formatRefillRightMeta(data)?.let { rightMeta ->
+                            Text(
+                                text = rightMeta,
+                                style = TextStyle(color = ColorProvider(WidgetColors.textMuted), fontSize = 11.sp),
+                            )
+                        }
                     }
                 }
 
@@ -326,8 +356,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                             .fillMaxWidth()
                             .height(190.dp)
                             .background(WidgetColors.surface)
-                            .cornerRadius(16.dp)
-                            .padding(8.dp),
+                            .cornerRadius(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(

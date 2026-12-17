@@ -1,10 +1,12 @@
 package com.rideledger.fuelwidget.widget
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -15,16 +17,47 @@ import kotlin.math.sin
 
 object FuelGaugeBitmapRenderer {
 
+    private fun tierColor(fuelTier: String): Int = when (fuelTier) {
+        "empty", "no_refill" -> Color.parseColor("#EF4444")
+        "reserve" -> Color.parseColor("#F59E0B")
+        "moderate" -> Color.parseColor("#0EA5E9")
+        "full" -> Color.parseColor("#10B981")
+        else -> Color.parseColor("#14B8A6")
+    }
+
+    private fun tierAmbientColor(fuelTier: String): Int = when (fuelTier) {
+        "empty", "no_refill" -> Color.argb(26, 239, 68, 68)
+        "reserve" -> Color.argb(26, 245, 158, 11)
+        "moderate" -> Color.argb(22, 14, 165, 233)
+        "full" -> Color.argb(22, 16, 185, 129)
+        else -> Color.argb(22, 20, 184, 166)
+    }
+
     fun render(data: FuelGaugeData): Bitmap {
-        val width = 480
-        val height = 310
+        val width = 580
+        val height = 340
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val cx = width / 2f
-        val cy = 205f
+        val cy = 200f
         val radius = 152f
         val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+
+        // 0. Subtle Top-to-Bottom Tier-Matched Ambient Background Glow (matching web Digital Meter)
+        val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(
+                    tierAmbientColor(data.fuelTier),
+                    Color.argb(12, 30, 41, 59),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ambientPaint)
 
         // 1. Subtle Outer Bezel Ring
         val outerRadius = radius + 22f
@@ -67,7 +100,7 @@ object FuelGaugeBitmapRenderer {
         }
         canvas.drawArc(arcRect, 180f, 180f, false, trackPaint)
 
-        // 4. Reserve Zone Highlight on Left (E side)
+        // 4. Reserve Zone Highlight on Left (E side, matching web Digital Meter)
         val reserveRatio = (data.reserveDistance.toFloat() / data.fullTankDistance.coerceAtLeast(1L)).coerceIn(0f, 1f)
         val reserveSweep = reserveRatio * 180f
         if (reserveSweep > 0f) {
@@ -80,7 +113,7 @@ object FuelGaugeBitmapRenderer {
             canvas.drawArc(arcRect, 180f, reserveSweep, false, reservePaint)
         }
 
-        // 5. Active Fuel Arc
+        // 4. Active Fuel Arc
         val fuelSweep = (data.fuelPercent / 100f) * 180f
         if (fuelSweep > 0f) {
             val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -97,10 +130,11 @@ object FuelGaugeBitmapRenderer {
                         intArrayOf(
                             Color.parseColor("#EF4444"),
                             Color.parseColor("#F59E0B"),
+                            Color.parseColor("#0EA5E9"),
                             Color.parseColor("#14B8A6"),
                             Color.parseColor("#10B981")
                         ),
-                        floatArrayOf(0f, 0.25f, 0.55f, 1f),
+                        floatArrayOf(0f, 0.25f, 0.50f, 0.75f, 1f),
                         Shader.TileMode.CLAMP
                     )
                 }
@@ -108,18 +142,34 @@ object FuelGaugeBitmapRenderer {
             canvas.drawArc(arcRect, 180f, fuelSweep, false, activePaint)
         }
 
-        // 6. Tapered Needle & Metallic Center Hub
+        // 5. Sleek Slender White Lance Needle & Metallic Center Hub
         val needleRad = Math.toRadians(180.0 + (data.fuelPercent / 100.0) * 180.0)
-        val tipX = (cx + (radius - 26f) * cos(needleRad)).toFloat()
-        val tipY = (cy + (radius - 26f) * sin(needleRad)).toFloat()
+        val tipR = radius - 20f
+        val tipX = (cx + tipR * cos(needleRad)).toFloat()
+        val tipY = (cy + tipR * sin(needleRad)).toFloat()
+        val perpX = (-sin(needleRad)).toFloat()
+        val perpY = cos(needleRad).toFloat()
+        val halfBase = 4.2f
+
+        val needlePath = Path().apply {
+            moveTo(cx + halfBase * perpX, cy + halfBase * perpY)
+            lineTo(tipX, tipY)
+            lineTo(cx - halfBase * perpX, cy - halfBase * perpY)
+            close()
+        }
+
+        val needleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(115, 255, 255, 255)
+            maskFilter = BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawPath(needlePath, needleGlowPaint)
 
         val needlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 6f
-            strokeCap = Paint.Cap.ROUND
+            style = Paint.Style.FILL
             color = Color.parseColor("#F8FAFC")
         }
-        canvas.drawLine(cx, cy, tipX, tipY, needlePaint)
+        canvas.drawPath(needlePath, needlePaint)
 
         val hubOuter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -138,7 +188,7 @@ object FuelGaugeBitmapRenderer {
         canvas.drawCircle(cx, cy, 13f, hubBorder)
         canvas.drawCircle(cx, cy, 6f, hubInner)
 
-        // 7. E / 1/2 / F Labels
+        // 6. E / 1/2 / F Labels
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -155,17 +205,12 @@ object FuelGaugeBitmapRenderer {
         labelPaint.textSize = 22f
         canvas.drawText("F", cx + radius + 8f, cy + 34f, labelPaint)
 
-        // 8. Center Digital Percentage & Remaining Readout
-        val statusColor = when (data.status) {
-            "empty", "no_refill" -> Color.parseColor("#EF4444")
-            "reserve" -> Color.parseColor("#F59E0B")
-            else -> Color.parseColor("#14B8A6")
-        }
+        // 7. Center Digital Percentage, Remaining Distance & Vehicle Name
         val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 52f
-            color = statusColor
+            color = tierColor(data.fuelTier)
         }
         canvas.drawText("${data.fuelPercent}%", cx, cy + 56f, pctPaint)
 
@@ -175,6 +220,16 @@ object FuelGaugeBitmapRenderer {
             color = Color.parseColor("#94A3B8")
         }
         canvas.drawText("${formatNumber(data.kmRemaining)} ${data.unit} remaining", cx, cy + 88f, remPaint)
+
+        if (data.vehicleName.isNotBlank()) {
+            val vehiclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textSize = 21f
+                color = Color.parseColor("#CBD5E1")
+            }
+            canvas.drawText(data.vehicleName, cx, cy + 122f, vehiclePaint)
+        }
 
         return bitmap
     }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">RideLedger Gauge</string>
-    <string name="widget_fullscreen_label">RideLedger • Fuel Gauge</string>
-    <string name="widget_fullscreen_desc">Full-height live fuel gauge with meter, 10-bar LED, and odometer controls.</string>
+    <string name="app_name">RideLedger Meter</string>
+    <string name="widget_fullscreen_label">RideLedger • Digital Meter</string>
+    <string name="widget_fullscreen_desc">Full-height digital meter with fuel level, 10-bar LED, service reminders, and odometer controls.</string>
 </resources>
