@@ -27,16 +27,18 @@ export function useFuelStats(vehicleId) {
   });
 }
 
+export async function fetchFuelGauge(vehicleId) {
+  const res = await apiClient.get(`/vehicles/${vehicleId}/fuel-gauge`);
+  if (!res.success) {
+    throw new Error(res.error || "Failed to fetch fuel gauge");
+  }
+  return get(res, "data.data");
+}
+
 export function useFuelGauge(vehicleId) {
   return useQuery({
     queryKey: [...FUEL_GAUGE_QUERY_KEY, vehicleId],
-    queryFn: async () => {
-      const res = await apiClient.get(`/vehicles/${vehicleId}/fuel-gauge`);
-      if (!res.success) {
-        throw new Error(res.error || "Failed to fetch fuel gauge");
-      }
-      return get(res, "data.data");
-    },
+    queryFn: () => fetchFuelGauge(vehicleId),
     enabled: Boolean(vehicleId),
     staleTime: 5 * 60 * 1000,
   });

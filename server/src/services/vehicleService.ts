@@ -244,6 +244,7 @@ export function buildFuelGaugeData({
       expectedReserveOdometer: vehicleOdometer,
       expectedEmptyOdometer: vehicleOdometer,
       status: "no_refill" as const,
+      fuelTier: "no_refill" as const,
       statusLabel: "No Full Tank Refill",
     };
   }
@@ -262,7 +263,26 @@ export function buildFuelGaugeData({
   const isEmpty = kmRemaining <= 0;
   const isReserve = !isEmpty && kmRemaining <= reserveDistance;
   const status = isEmpty ? ("empty" as const) : isReserve ? ("reserve" as const) : ("healthy" as const);
-  const statusLabel = isEmpty ? "Empty / Refill Now" : isReserve ? "Reserve Zone" : "Healthy Range";
+
+  const fuelTier = isEmpty
+    ? ("empty" as const)
+    : isReserve
+    ? ("reserve" as const)
+    : fuelPercent >= 80
+    ? ("full" as const)
+    : fuelPercent >= 50
+    ? ("good" as const)
+    : ("moderate" as const);
+
+  const FUEL_TIER_LABELS = {
+    empty: "Refill Now",
+    reserve: "Reserve Zone",
+    moderate: "Moderate Range",
+    good: "Good Range",
+    full: "Full Tank",
+  } as const;
+
+  const statusLabel = FUEL_TIER_LABELS[fuelTier];
 
   return {
     vehicleId,
@@ -284,6 +304,7 @@ export function buildFuelGaugeData({
     expectedReserveOdometer,
     expectedEmptyOdometer,
     status,
+    fuelTier,
     statusLabel,
   };
 }

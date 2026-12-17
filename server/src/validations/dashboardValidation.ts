@@ -12,7 +12,6 @@ const vehicleIdQuerySchema = z.object({
 
 export const dashboardStatsQuerySchema = vehicleIdQuerySchema;
 export const dashboardRecentActivityQuerySchema = vehicleIdQuerySchema;
-export const dashboardUpcomingRemindersQuerySchema = vehicleIdQuerySchema;
 
 export const dashboardMonthlyComparisonQuerySchema = z.object({
   query: z.object({

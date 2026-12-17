@@ -5,9 +5,6 @@ import { MaintenanceExpense } from "../models/MaintenanceExpense";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { fuelExpenseRepository } from "../repositories/fuelExpenseRepository";
 import { maintenanceExpenseRepository } from "../repositories/maintenanceExpenseRepository";
-import { preferenceRepository } from "../repositories/preferenceRepository";
-import { buildFuelGaugeData } from "./vehicleService";
-import { DEFAULT_FULL_TANK_DISTANCE, DEFAULT_RESERVE_DISTANCE } from "../constants/preferences";
 
 export interface DashboardStats {
   vehicles: {
@@ -142,33 +139,6 @@ export const getDashboardRecentActivity = async (
   return [...recentFuel, ...recentMaintenance]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, limit);
-};
-
-export const getDashboardUpcomingReminders = async (userId: string, vehicleId: string) => {
-  const [upcomingMaintenance, latestFuelRefill, userPreferences, vehicle] = await Promise.all([
-    maintenanceExpenseRepository.getUpcomingServices(userId, vehicleId),
-    fuelExpenseRepository.getLatestRefill(vehicleId),
-    preferenceRepository.findByUserId(userId),
-    vehicleRepository.findById(vehicleId),
-  ]);
-
-  const fullTankDistance = Number(_.get(userPreferences, "fullTankDistance", DEFAULT_FULL_TANK_DISTANCE));
-  const reserveDistance = Number(_.get(userPreferences, "reserveDistance", DEFAULT_RESERVE_DISTANCE));
-
-  let fuelReminder = null;
-  if (vehicle && latestFuelRefill && latestFuelRefill.isFullTank && !latestFuelRefill.isLocked) {
-    fuelReminder = buildFuelGaugeData({
-      vehicle,
-      latestFullTank: latestFuelRefill,
-      fullTankDistance,
-      reserveDistance,
-    });
-  }
-
-  return {
-    maintenance: upcomingMaintenance.slice(0, 10),
-    fuel: fuelReminder,
-  };
 };
 
 export const getDashboardMonthlyComparison = async (
@@ -338,6 +308,5 @@ export const getDashboardMonthlyComparison = async (
 export const DashboardService = {
   getStats: getDashboardStats,
   getRecentActivity: getDashboardRecentActivity,
-  getUpcomingReminders: getDashboardUpcomingReminders,
   getMonthlyComparison: getDashboardMonthlyComparison,
 };

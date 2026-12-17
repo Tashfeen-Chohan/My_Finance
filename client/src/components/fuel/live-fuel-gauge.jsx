@@ -2,36 +2,77 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import get from "lodash/get";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Bell, Fuel, Gauge, History, Navigation, Settings2 } from "lucide-react";
+import { AlertTriangle, Bell, Droplet, Fuel, Gauge, History, MapPin, Navigation, Settings2, Wrench } from "lucide-react";
 import { LiveFuelGaugeSkeleton } from "@/components/skeletons";
+
+const SERVICE_REMINDER_CARDS = [
+  {
+    key: "nextOilChange",
+    label: "Next Oil Change",
+    icon: Droplet,
+    iconClass: "text-teal-500",
+    healthyClass: "text-teal-600 dark:text-teal-400",
+  },
+  {
+    key: "nextService",
+    label: "Next Service",
+    icon: Wrench,
+    iconClass: "text-sky-500",
+    healthyClass: "text-sky-600 dark:text-sky-400",
+  },
+];
+
+function formatReminderRange(rem, unit) {
+  if (!rem) return "Not set";
+  if (rem.minOdometer && rem.maxOdometer && rem.minOdometer !== rem.maxOdometer) {
+    return `${rem.minOdometer.toLocaleString()} – ${rem.maxOdometer.toLocaleString()} ${unit}`;
+  }
+  return `${Number(rem.targetOdometer || 0).toLocaleString()} ${unit}`;
+}
 
 const STATUS_STYLE_MAP = {
   empty: {
-    label: "Empty / Refill Now",
     badgeClass: "bg-destructive/15 text-destructive border-destructive/30",
+    ambientClass: "from-destructive/[0.07] via-secondary/20 to-background",
     strokeColor: "stroke-destructive",
     textColor: "text-destructive",
     barColor: "bg-destructive",
     glowColor: "drop-shadow-[0_0_8px_rgba(239,68,68,0.45)]",
   },
   reserve: {
-    label: "Reserve Zone",
     badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    ambientClass: "from-amber-500/[0.07] via-secondary/20 to-background",
     strokeColor: "stroke-amber-500",
     textColor: "text-amber-600 dark:text-amber-400",
     barColor: "bg-amber-500",
     glowColor: "drop-shadow-[0_0_8px_rgba(245,158,11,0.45)]",
   },
-  healthy: {
-    label: "Healthy Range",
+  moderate: {
+    badgeClass: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30",
+    ambientClass: "from-sky-500/[0.06] via-secondary/20 to-background",
+    strokeColor: "stroke-sky-500",
+    textColor: "text-sky-600 dark:text-sky-400",
+    barColor: "bg-sky-500",
+    glowColor: "drop-shadow-[0_0_8px_rgba(14,165,233,0.4)]",
+  },
+  good: {
     badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30",
+    ambientClass: "from-teal-500/[0.06] via-secondary/20 to-background",
     strokeColor: "stroke-teal-500",
     textColor: "text-teal-600 dark:text-teal-400",
     barColor: "bg-teal-500",
     glowColor: "drop-shadow-[0_0_8px_rgba(20,184,166,0.4)]",
+  },
+  full: {
+    badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+    ambientClass: "from-emerald-500/[0.06] via-secondary/20 to-background",
+    strokeColor: "stroke-emerald-500",
+    textColor: "text-emerald-600 dark:text-emerald-400",
+    barColor: "bg-emerald-500",
+    glowColor: "drop-shadow-[0_0_8px_rgba(16,185,129,0.45)]",
   },
 };
 
@@ -48,7 +89,6 @@ function formatRefillAge(dateValue, nowMs) {
 export function LiveFuelGauge({
   gauge = null,
   isLoading = false,
-  compactOnMobile = false,
   onOpenPreferences,
   onOpenNotifications,
   onUpdateOdometer,
@@ -120,7 +160,7 @@ export function LiveFuelGauge({
   );
 
   if (isLoading) {
-    return <LiveFuelGaugeSkeleton compactOnMobile={compactOnMobile} showActions={showActions} />;
+    return <LiveFuelGaugeSkeleton showActions={showActions} />;
   }
 
   if (!hasFullTankRefill) {
@@ -128,11 +168,11 @@ export function LiveFuelGauge({
       <Card>
         <CardContent className="p-6 text-center">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground mb-3">
-            <Fuel className="h-5 w-5" />
+            <Gauge className="h-5 w-5" />
           </div>
-          <h3 className="text-sm font-semibold text-foreground">Live Fuel Gauge</h3>
+          <h3 className="text-sm font-semibold text-foreground">Digital Meter</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-4">
-            Log an unlocked Full Tank refill with an odometer reading to activate your real-time fuel gauge and reserve alerts.
+            Log an unlocked Full Tank refill with an odometer reading to activate your real-time digital meter and reserve alerts.
           </p>
           {onOpenPreferences && gauge && (
             <Button variant="outline" size="sm" onClick={onOpenPreferences} className="gap-2 text-xs">
@@ -159,13 +199,16 @@ export function LiveFuelGauge({
     kmRemaining,
     expectedReserveOdometer,
     expectedEmptyOdometer,
+    upcomingReminders,
     status,
+    fuelTier,
+    statusLabel,
   } = gauge;
 
   const reserveZonePercent = Math.max(0, Math.min(100, (reserveDistance / fullTankDistance) * 100));
   const isEmpty = status === "empty";
   const isReserve = status === "reserve";
-  const statusConfig = STATUS_STYLE_MAP[status] || STATUS_STYLE_MAP.healthy;
+  const statusConfig = get(STATUS_STYLE_MAP, fuelTier, STATUS_STYLE_MAP.good);
 
   // Semi-circle SVG arc math (180 degrees from left E to right F)
   const displayPercent = hasEntered ? fuelPercent : 0;
@@ -179,29 +222,86 @@ export function LiveFuelGauge({
   // Needle rotation from 0deg (left E) to 180deg (right F)
   const needleRotationDeg = (displayPercent / 100) * 180;
 
+  const serviceCards = SERVICE_REMINDER_CARDS.map((card) => {
+    const rem = get(upcomingReminders, card.key, null);
+    const remKm = get(rem, "kmRemaining", 0);
+    return {
+      ...card,
+      value: formatReminderRange(rem, unit),
+      subText: !rem
+        ? "No target"
+        : remKm <= 0
+        ? `Overdue (${Math.abs(remKm).toLocaleString()} ${unit})`
+        : `In ${remKm.toLocaleString()} ${unit}`,
+      subClass: !rem
+        ? "text-muted-foreground"
+        : remKm <= 0
+        ? "text-destructive"
+        : remKm <= 200
+        ? "text-amber-600 dark:text-amber-400"
+        : card.healthyClass,
+    };
+  });
+
+  const mobileTargetGrid = [
+    {
+      key: "reserve",
+      label: "Reserve",
+      icon: AlertTriangle,
+      iconClass: "text-amber-500",
+      value: `${expectedReserveOdometer.toLocaleString()} ${unit}`,
+      subText: isReserve || isEmpty ? "Reserve reached" : `In ${kmToReserve.toLocaleString()} ${unit}`,
+      subClass: "text-amber-600 dark:text-amber-400",
+    },
+    {
+      key: "empty",
+      label: "Empty",
+      icon: Navigation,
+      iconClass: "text-destructive",
+      value: `${expectedEmptyOdometer.toLocaleString()} ${unit}`,
+      subText: isEmpty ? "Refill overdue" : `In ${kmRemaining.toLocaleString()} ${unit}`,
+      subClass: "text-destructive",
+    },
+    ...serviceCards,
+  ];
+
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 space-y-0">
-        <div className="min-w-0 space-y-1">
+      <CardHeader className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-3.5 space-y-0">
+        <div className="min-w-0 space-y-2.5 sm:space-y-1.5">
           <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
             <CardTitle className="text-base font-semibold flex items-center gap-2 truncate">
-              <Fuel className="h-4 w-4 text-teal-500 shrink-0" />
-              Live Fuel Gauge
+              <Gauge className="h-4 w-4 text-teal-500 shrink-0" />
+              Digital Meter
             </CardTitle>
             <Badge variant="outline" className={`text-[10px] font-medium shrink-0 ${statusConfig.badgeClass}`}>
-              {statusConfig.label}
+              {statusLabel}
             </Badge>
-            {vehicleName && (
-              <span className="text-xs text-muted-foreground hidden sm:inline truncate">
-                • {vehicleName}
+          </div>
+
+          {/* Desktop: 2-chip refill metadata row */}
+          <div className="hidden sm:flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground min-w-0 max-w-full">
+            <span className="inline-flex items-center gap-1 rounded-md bg-secondary/40 px-2 py-0.5 tabular-nums max-w-full">
+              <Fuel className="h-3 w-3 text-teal-500 shrink-0" />
+              <span className="truncate">Full tank {refillOdometer.toLocaleString()} {unit}</span>
+            </span>
+            {stationName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-secondary/40 px-2 py-0.5 max-w-full">
+                <MapPin className="h-3 w-3 text-sky-500 shrink-0" />
+                <span className="truncate">{stationName}</span>
               </span>
             )}
           </div>
-          <CardDescription className="text-xs truncate">
-            {vehicleName ? <span className="sm:hidden font-medium text-foreground/80">{vehicleName} • </span> : null}
-            Full tank at <span className="tabular-nums font-medium">{refillOdometer.toLocaleString()} {unit}</span>
-            {stationName ? ` • ${stationName}` : ""}
-          </CardDescription>
+
+          {/* Mobile: Clean refill & station summary */}
+          <div className="sm:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground min-w-0 w-full">
+            <span className="tabular-nums">
+              Full tank <span className="font-medium text-foreground/90">{refillOdometer.toLocaleString()} {unit}</span>
+            </span>
+            {stationName && (
+              <span className="text-[11px] break-words">{stationName}</span>
+            )}
+          </div>
         </div>
 
         {(onUpdateOdometer || onOpenOdometerHistory || onOpenPreferences || onOpenNotifications) && (
@@ -234,7 +334,7 @@ export function LiveFuelGauge({
                 variant="outline"
                 size="sm"
                 onClick={onOpenNotifications}
-                className={`gap-1.5 text-xs shrink-0 h-9 sm:h-8 px-2.5 ${compactOnMobile ? "hidden sm:inline-flex" : ""}`}
+                className="gap-1.5 text-xs shrink-0 h-9 sm:h-8 px-2.5"
                 title="Odometer Push Reminders"
                 aria-label="Odometer Push Reminders"
               >
@@ -246,7 +346,7 @@ export function LiveFuelGauge({
                 variant="outline"
                 size="sm"
                 onClick={onOpenPreferences}
-                className={`gap-1.5 text-xs shrink-0 h-9 sm:h-8 px-3 ${compactOnMobile ? "hidden sm:inline-flex" : ""}`}
+                className="gap-1.5 text-xs shrink-0 h-9 sm:h-8 px-3"
               >
                 <Settings2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Settings</span>
@@ -256,20 +356,21 @@ export function LiveFuelGauge({
         )}
       </CardHeader>
 
-      <CardContent className="p-4 sm:p-5 space-y-4 sm:space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <CardContent className="px-4 py-5 sm:p-5 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Modern Semi-Circular Instrument Cluster Gauge */}
           <div
             ref={gaugeRef}
-            className="lg:col-span-5 relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b from-secondary/40 via-secondary/20 to-background p-4 sm:p-5 shadow-inner"
+            className={`lg:col-span-5 h-full relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b ${statusConfig.ambientClass} px-4 py-5 sm:p-5 shadow-inner transition-colors duration-500`}
           >
-            <div className={`relative w-full ${compactOnMobile ? "max-w-[210px] sm:max-w-[260px]" : "max-w-[260px]"}`}>
+            <div className="relative w-full max-w-[260px]">
               <svg viewBox="0 0 220 132" className="w-full h-auto overflow-visible" aria-label={`Fuel gauge at ${fuelPercent}%`}>
                 <defs>
                   <linearGradient id="fuelGaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
                     <stop offset="0%" stopColor="#ef4444" />
                     <stop offset="25%" stopColor="#f59e0b" />
-                    <stop offset="55%" stopColor="#14b8a6" />
+                    <stop offset="50%" stopColor="#0ea5e9" />
+                    <stop offset="75%" stopColor="#14b8a6" />
                     <stop offset="100%" stopColor="#10b981" />
                   </linearGradient>
                 </defs>
@@ -330,20 +431,19 @@ export function LiveFuelGauge({
                   strokeDashoffset={fuelDashOffset}
                 />
 
-                {/* Tapered Needle (rotates smoothly along true arc) */}
-                <line
-                  x1={cx}
-                  y1={cy}
-                  x2={cx - (radius - 14)}
-                  y2={cy}
+                {/* Sleek Slender Instrument Needle */}
+                <g
                   style={{
                     transform: `rotate(${needleRotationDeg}deg)`,
                     transformOrigin: `${cx}px ${cy}px`,
                   }}
-                  className="stroke-foreground transition-transform duration-[1500ms] ease-out"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
+                  className="transition-transform duration-[1500ms] ease-out"
+                >
+                  <path
+                    d={`M ${cx} ${cy - 2} L ${cx - (radius - 10)} ${cy} L ${cx} ${cy + 2} Z`}
+                    className="fill-foreground drop-shadow-[0_0_6px_rgba(255,255,255,0.45)]"
+                  />
+                </g>
                 {/* Metallic Center Pivot Hub */}
                 <circle cx={cx} cy={cy} r="7.5" className="fill-secondary stroke-border" strokeWidth="2" />
                 <circle cx={cx} cy={cy} r="3.5" className="fill-foreground" />
@@ -369,9 +469,9 @@ export function LiveFuelGauge({
                   <span className={`h-1.5 w-1.5 rounded-full ${statusConfig.barColor}`} />
                   {kmRemaining.toLocaleString()} {unit} remaining
                 </div>
-                {compactOnMobile && (
-                  <p className="sm:hidden text-[11px] text-muted-foreground tabular-nums pt-1">
-                    Odometer: <span className="font-semibold text-foreground">{liveOdometer.toLocaleString()} {unit}</span>
+                {vehicleName && (
+                  <p className="text-[11px] font-semibold tracking-wide text-muted-foreground pt-1 truncate">
+                    {vehicleName}
                   </p>
                 )}
               </div>
@@ -379,7 +479,7 @@ export function LiveFuelGauge({
           </div>
 
           {/* Right Column: Digital LED Fuel Bar & Odometer Targets */}
-          <div className={`lg:col-span-7 space-y-4 ${compactOnMobile ? "hidden sm:block" : ""}`}>
+          <div className="lg:col-span-7 space-y-4">
             {/* 10-Segment Digital Fuel Bar */}
             <div className="rounded-xl border border-border/70 bg-secondary/20 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
@@ -428,8 +528,46 @@ export function LiveFuelGauge({
               </div>
             </div>
 
-            {/* Target Odometer Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Mobile Only: Slim Current Odo Banner + 2x2 Targets Grid */}
+            <div className="sm:hidden space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 px-3.5 py-3">
+                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5 min-w-0 truncate">
+                  <Gauge className="h-3.5 w-3.5 text-teal-500 shrink-0" />
+                  <span className="truncate">Current Odometer</span>
+                </span>
+                <div className="text-right shrink-0">
+                  <span className="text-sm font-bold text-foreground tabular-nums">
+                    {liveOdometer.toLocaleString()} {unit}
+                  </span>
+                  <span className="text-[10px] font-medium text-teal-600 dark:text-teal-400 tabular-nums ml-1.5">
+                    +{kmDriven.toLocaleString()} {unit}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {mobileTargetGrid.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.key} className="rounded-xl border border-border bg-secondary/30 p-3.5 min-w-0">
+                      <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                        <Icon className={`h-3.5 w-3.5 shrink-0 ${item.iconClass}`} />
+                        <span className="truncate">{item.label}</span>
+                      </p>
+                      <p className="text-sm font-bold text-foreground tabular-nums mt-1 truncate">
+                        {item.value}
+                      </p>
+                      <p className={`text-[11px] font-medium tabular-nums mt-0.5 truncate ${item.subClass}`}>
+                        {item.subText}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Desktop: Target Odometer Cards (3-col) */}
+            <div className="hidden sm:grid sm:grid-cols-3 gap-3">
               <div className="rounded-xl border border-border bg-secondary/30 p-3.5">
                 <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
                   <Gauge className="h-3.5 w-3.5 text-teal-500" />
@@ -469,11 +607,32 @@ export function LiveFuelGauge({
                 </p>
               </div>
             </div>
+
+            {/* Desktop: Next Oil Change & Next Service Reminders (2-col) */}
+            <div className="hidden sm:grid sm:grid-cols-2 gap-3">
+              {serviceCards.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div key={card.key} className="rounded-xl border border-border bg-secondary/30 p-3.5">
+                    <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                      <Icon className={`h-3.5 w-3.5 ${card.iconClass}`} />
+                      <span>{card.label}</span>
+                    </p>
+                    <p className="text-base font-bold text-foreground tabular-nums mt-1 truncate">
+                      {card.value}
+                    </p>
+                    <p className={`text-[11px] font-medium tabular-nums mt-0.5 ${card.subClass}`}>
+                      {card.subText}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* Last Full Tank & Range Footer */}
-        <div className={`flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-border/60 ${compactOnMobile ? "hidden sm:flex" : ""}`}>
+        <div className="flex items-center justify-between gap-3 flex-wrap pt-4 sm:pt-3 border-t border-border/60">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-muted-foreground shrink-0">
               <Fuel className="h-4 w-4" />

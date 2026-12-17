@@ -8,41 +8,47 @@ export function FuelStatCardsSkeleton({ count = 4 }) {
   return <KpiCardsSkeleton count={count} />;
 }
 
-export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = false }) {
+export function LiveFuelGaugeSkeleton({ showActions = false }) {
   const radius = 84;
   const cx = 110;
   const cy = 104;
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 space-y-0">
-        <div className="min-w-0 space-y-1">
+      <CardHeader className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-3.5 space-y-0">
+        <div className="min-w-0 space-y-2.5 sm:space-y-1.5">
           <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Skeleton className="h-4 w-4 rounded shrink-0" />
-              <Skeleton className="h-6 w-32 rounded" />
+              <Skeleton className="h-6 w-28 rounded" />
             </div>
             <Skeleton className="h-5 w-24 rounded-full shrink-0" />
-            <Skeleton className="hidden sm:inline-block h-4 w-20 rounded" />
           </div>
-          <Skeleton className="h-4 w-52 max-w-full sm:w-64 rounded" />
+          <div className="hidden sm:flex flex-wrap items-center gap-1.5">
+            <Skeleton className="h-6 w-32 rounded-md" />
+            <Skeleton className="h-6 w-24 rounded-md" />
+          </div>
+          <div className="sm:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-1 w-full">
+            <Skeleton className="h-4 w-32 rounded" />
+            <Skeleton className="h-3.5 w-24 rounded" />
+          </div>
         </div>
 
         {showActions && (
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             <Skeleton className="h-9 sm:h-8 flex-1 sm:w-32 sm:flex-initial rounded-md" />
             <Skeleton className="h-9 sm:h-8 w-9 rounded-md shrink-0" />
-            <Skeleton className={`h-9 sm:h-8 w-9 rounded-md shrink-0 ${compactOnMobile ? "hidden sm:inline-flex" : ""}`} />
-            <Skeleton className={`h-9 sm:h-8 w-9 sm:w-20 rounded-md shrink-0 ${compactOnMobile ? "hidden sm:inline-flex" : ""}`} />
+            <Skeleton className="h-9 sm:h-8 w-9 rounded-md shrink-0" />
+            <Skeleton className="h-9 sm:h-8 w-9 sm:w-20 rounded-md shrink-0" />
           </div>
         )}
       </CardHeader>
 
-      <CardContent className="p-4 sm:p-5 space-y-4 sm:space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <CardContent className="px-4 py-5 sm:p-5 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Column: Semi-Circular Instrument Cluster Gauge */}
-          <div className="lg:col-span-5 relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b from-secondary/40 via-secondary/20 to-background p-4 sm:p-5 shadow-inner">
-            <div className={`relative w-full ${compactOnMobile ? "max-w-[210px] sm:max-w-[260px]" : "max-w-[260px]"}`}>
+          <div className="lg:col-span-5 h-full relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b from-secondary/40 via-secondary/20 to-background px-4 py-5 sm:p-5 shadow-inner">
+            <div className="relative w-full max-w-[260px]">
               <svg viewBox="0 0 220 132" className="w-full h-auto overflow-visible" aria-hidden="true">
                 <path
                   d={`M ${cx - (radius + 12)} ${cy} A ${radius + 12} ${radius + 12} 0 0 1 ${cx + (radius + 12)} ${cy}`}
@@ -61,17 +67,13 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
               <div className="text-center -mt-3 space-y-1 flex flex-col items-center">
                 <Skeleton className="h-9 w-16 rounded" />
                 <Skeleton className="h-[22px] w-32 rounded-full" />
-                {compactOnMobile && (
-                  <div className="sm:hidden pt-1">
-                    <Skeleton className="h-4 w-32 rounded" />
-                  </div>
-                )}
+                <Skeleton className="h-3.5 w-24 rounded mt-1" />
               </div>
             </div>
           </div>
 
           {/* Right Column: Digital LED Fuel Bar & Odometer Targets */}
-          <div className={`lg:col-span-7 min-w-0 space-y-4 ${compactOnMobile ? "hidden sm:block" : ""}`}>
+          <div className="lg:col-span-7 min-w-0 space-y-4">
             <div className="rounded-xl border border-border/70 bg-secondary/20 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <Skeleton className="h-4 w-28 sm:w-36 rounded" />
@@ -91,7 +93,26 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Mobile Only: Slim Current Odo Bar + 2x2 Grid Skeleton */}
+            <div className="sm:hidden space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 px-3.5 py-3">
+                <Skeleton className="h-4 w-28 rounded" />
+                <Skeleton className="h-4 w-28 rounded" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {Array.from({ length: 4 }, (_, idx) => (
+                  <div key={idx} className="rounded-xl border border-border bg-secondary/30 p-3.5">
+                    <Skeleton className="h-4 w-20 rounded" />
+                    <Skeleton className="h-5 w-24 rounded mt-1" />
+                    <Skeleton className="h-4 w-16 rounded mt-0.5" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Desktop Skeleton */}
+            <div className="hidden sm:grid sm:grid-cols-3 gap-3">
               {Array.from({ length: 3 }, (_, idx) => (
                 <div key={idx} className="rounded-xl border border-border bg-secondary/30 p-3.5">
                   <Skeleton className="h-4 w-24 rounded" />
@@ -100,11 +121,21 @@ export function LiveFuelGaugeSkeleton({ compactOnMobile = false, showActions = f
                 </div>
               ))}
             </div>
+
+            <div className="hidden sm:grid sm:grid-cols-2 gap-3">
+              {Array.from({ length: 2 }, (_, idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-secondary/30 p-3.5">
+                  <Skeleton className="h-4 w-28 rounded" />
+                  <Skeleton className="h-6 w-28 rounded mt-1" />
+                  <Skeleton className="h-4 w-20 rounded mt-0.5" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Last Full Tank & Range Footer */}
-        <div className={`flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-border/60 ${compactOnMobile ? "hidden sm:flex" : ""}`}>
+        <div className="flex items-center justify-between gap-3 flex-wrap pt-4 sm:pt-3 border-t border-border/60">
           <div className="flex items-center gap-2.5">
             <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
             <div>

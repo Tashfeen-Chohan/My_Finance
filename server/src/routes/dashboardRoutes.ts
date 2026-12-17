@@ -2,7 +2,6 @@ import { Router } from "express";
 import {
   getDashboardStats,
   getDashboardRecentActivity,
-  getDashboardUpcomingReminders,
   getDashboardMonthlyComparison,
 } from "../controllers/dashboardController";
 import { authenticateJwt } from "../middleware/authMiddleware";
@@ -11,7 +10,6 @@ import { validateRequest } from "../middleware/validateRequest";
 import {
   dashboardStatsQuerySchema,
   dashboardRecentActivityQuerySchema,
-  dashboardUpcomingRemindersQuerySchema,
   dashboardMonthlyComparisonQuerySchema,
 } from "../validations/dashboardValidation";
 
@@ -24,11 +22,6 @@ router.get(
   "/recent-activity",
   validateRequest(dashboardRecentActivityQuerySchema),
   asyncHandler(getDashboardRecentActivity)
-);
-router.get(
-  "/upcoming-reminders",
-  validateRequest(dashboardUpcomingRemindersQuerySchema),
-  asyncHandler(getDashboardUpcomingReminders)
 );
 router.get(
   "/monthly-comparison",

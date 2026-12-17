@@ -40,18 +40,25 @@ const formatRemainingText = (rem) => {
   return `In ${rem.remainingKm.toLocaleString()} ${rem.unit}`;
 };
 
-export function DashboardRemindersCard({ upcomingServices = [], isLoading = false }) {
-  const maintenanceItems = Array.isArray(upcomingServices)
-    ? upcomingServices
-    : get(upcomingServices, "maintenance", []);
-  const fuelReminder = Array.isArray(upcomingServices) ? null : get(upcomingServices, "fuel", null);
+const SERVICE_TARGET_MAP = [
+  { key: "nextOilChange", type: "oil_change", label: "Oil Change" },
+  { key: "nextService", type: "service", label: "Service" },
+];
 
+const formatTargetRange = (rem, unit) => {
+  if (rem.minOdometer && rem.maxOdometer && rem.minOdometer !== rem.maxOdometer) {
+    return `${rem.minOdometer.toLocaleString()} – ${rem.maxOdometer.toLocaleString()} ${unit}`;
+  }
+  return `${Number(rem.targetOdometer).toLocaleString()} ${unit}`;
+};
+
+export function DashboardRemindersCard({ fuelGauge = null, isLoading = false }) {
+  const unit = get(fuelGauge, "unit");
   const reminders = [];
 
-  if (fuelReminder) {
-    const fuelUnit = get(fuelReminder, "unit");
-    const expectedReserve = get(fuelReminder, "expectedReserveOdometer");
-    const expectedEmpty = get(fuelReminder, "expectedEmptyOdometer");
+  if (get(fuelGauge, "hasFullTankRefill")) {
+    const expectedReserve = get(fuelGauge, "expectedReserveOdometer");
+    const expectedEmpty = get(fuelGauge, "expectedEmptyOdometer");
 
     if (expectedReserve) {
       reminders.push({
@@ -59,9 +66,9 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
         type: "fuel_reserve",
         title: "Expected Reserve Odometer",
         targetOdometer: expectedReserve,
-        displayRange: `${expectedReserve.toLocaleString()} ${fuelUnit}`,
-        remainingKm: get(fuelReminder, "kmToReserve", null),
-        unit: fuelUnit,
+        displayRange: `${expectedReserve.toLocaleString()} ${unit}`,
+        remainingKm: get(fuelGauge, "kmToReserve", null),
+        unit,
         label: "Fuel Reserve",
       });
     }
@@ -71,61 +78,28 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
         type: "fuel_empty",
         title: "Expected Tank Empty",
         targetOdometer: expectedEmpty,
-        displayRange: `${expectedEmpty.toLocaleString()} ${fuelUnit}`,
-        remainingKm: get(fuelReminder, "kmRemaining", null),
-        unit: fuelUnit,
+        displayRange: `${expectedEmpty.toLocaleString()} ${unit}`,
+        remainingKm: get(fuelGauge, "kmRemaining", null),
+        unit,
         label: "Tank Empty",
       });
     }
   }
 
-  maintenanceItems.forEach((item) => {
-    const maintenanceId = item.id || item._id;
-    const unit = get(item, "mileageUnit");
+  SERVICE_TARGET_MAP.forEach(({ key, type, label }) => {
+    const target = get(fuelGauge, `upcomingReminders.${key}`);
+    if (!target) return;
 
-    const oilMin = item.nextOilChangeOdometerMin ?? (item.nextOilChangeOdometerMax ? null : item.nextOilChangeOdometer);
-    const oilMax = item.nextOilChangeOdometerMax ?? (item.nextOilChangeOdometerMin ? null : item.nextOilChangeOdometer);
-
-    if (!item.isOilChangeCompleted && (oilMin || oilMax)) {
-      const displayRange =
-        oilMin && oilMax && oilMin !== oilMax
-          ? `${oilMin.toLocaleString()} – ${oilMax.toLocaleString()} ${unit}`
-          : `${(oilMin || oilMax).toLocaleString()} ${unit}`;
-
-      reminders.push({
-        id: `${maintenanceId}-oil`,
-        maintenanceId,
-        type: "oil_change",
-        title: item.title,
-        targetOdometer: oilMin || oilMax || 0,
-        displayRange,
-        remainingKm: get(item, "oilRemainingKm", null),
-        unit,
-        label: "Oil Change",
-      });
-    }
-
-    const serviceMin = item.nextServiceOdometerMin ?? (item.nextServiceOdometerMax ? null : item.nextServiceOdometer);
-    const serviceMax = item.nextServiceOdometerMax ?? (item.nextServiceOdometerMin ? null : item.nextServiceOdometer);
-
-    if (!item.isServiceCompleted && (serviceMin || serviceMax)) {
-      const displayRange =
-        serviceMin && serviceMax && serviceMin !== serviceMax
-          ? `${serviceMin.toLocaleString()} – ${serviceMax.toLocaleString()} ${unit}`
-          : `${(serviceMin || serviceMax).toLocaleString()} ${unit}`;
-
-      reminders.push({
-        id: `${maintenanceId}-service`,
-        maintenanceId,
-        type: "service",
-        title: item.title,
-        targetOdometer: serviceMin || serviceMax || 0,
-        displayRange,
-        remainingKm: get(item, "serviceRemainingKm", null),
-        unit,
-        label: "Service",
-      });
-    }
+    reminders.push({
+      id: `${type}-target`,
+      type,
+      title: get(target, "title"),
+      targetOdometer: get(target, "targetOdometer"),
+      displayRange: formatTargetRange(target, unit),
+      remainingKm: get(target, "kmRemaining", null),
+      unit,
+      label,
+    });
   });
 
   const sortedReminders = sortBy(reminders, "targetOdometer");
@@ -175,8 +149,10 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="font-medium text-sm text-foreground truncate">{rem.title}</h4>
-                      <p className="text-xs text-muted-foreground truncate">{rem.label}</p>
+                      <h4 className="hidden sm:block font-medium text-sm text-foreground truncate">{rem.title}</h4>
+                      <p className="font-medium text-sm text-foreground sm:font-normal sm:text-xs sm:text-muted-foreground truncate">
+                        {rem.label}
+                      </p>
                     </div>
                   </div>
 

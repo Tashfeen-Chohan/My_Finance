@@ -109,16 +109,18 @@ export function useMaintenanceLogs(vehicleId = null) {
   });
 }
 
+export async function fetchUpcomingServices(vehicleId) {
+  const res = await apiClient.get(`/maintenance/upcoming?vehicleId=${vehicleId}`);
+  if (!res.success) {
+    throw new Error(res.error || "Failed to fetch upcoming service reminders");
+  }
+  return get(res, "data.data");
+}
+
 export function useUpcomingServices(vehicleId) {
   return useQuery({
     queryKey: [...UPCOMING_MAINTENANCE_KEY, vehicleId],
-    queryFn: async () => {
-      const res = await apiClient.get(`/maintenance/upcoming?vehicleId=${vehicleId}`);
-      if (!res.success) {
-        throw new Error(res.error || "Failed to fetch upcoming service reminders");
-      }
-      return get(res, "data.data");
-    },
+    queryFn: () => fetchUpcomingServices(vehicleId),
     enabled: Boolean(vehicleId),
     staleTime: 5 * 60 * 1000,
   });

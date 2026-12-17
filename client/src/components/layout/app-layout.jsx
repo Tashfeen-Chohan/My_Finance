@@ -9,13 +9,12 @@ import { apiClient, getStoredToken } from "@/services/api-client";
 import {
   DASHBOARD_STATS_KEY,
   DASHBOARD_RECENT_ACTIVITY_KEY,
-  DASHBOARD_REMINDERS_KEY,
   DASHBOARD_MONTHLY_KEY,
   fetchDashboardStats,
   fetchDashboardRecentActivity,
-  fetchDashboardUpcomingReminders,
   fetchDashboardMonthlyComparison,
 } from "@/hooks/use-dashboard-query";
+import { FUEL_GAUGE_QUERY_KEY, fetchFuelGauge } from "@/hooks/use-fuel-query";
 import { DEFAULT_VEHICLE_QUERY_KEY } from "@/hooks/use-vehicles-query";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
@@ -74,8 +73,8 @@ async function prefetchDashboardQueries(queryClient) {
         staleTime: 5 * 60 * 1000,
       }),
       queryClient.prefetchQuery({
-        queryKey: [...DASHBOARD_REMINDERS_KEY, vehicleId],
-        queryFn: () => fetchDashboardUpcomingReminders(vehicleId),
+        queryKey: [...FUEL_GAUGE_QUERY_KEY, vehicleId],
+        queryFn: () => fetchFuelGauge(vehicleId),
         staleTime: 5 * 60 * 1000,
       }),
     ]);

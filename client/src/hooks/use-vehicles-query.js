@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useVehicleStore } from "@/stores/use-vehicle-store";
-import { DASHBOARD_REMINDERS_KEY, DASHBOARD_STATS_KEY } from "./use-dashboard-query";
+import { DASHBOARD_STATS_KEY } from "./use-dashboard-query";
 
 export const VEHICLES_QUERY_KEY = ["vehicles"];
 export const DEFAULT_VEHICLE_QUERY_KEY = ["default-vehicle"];
@@ -154,7 +154,6 @@ export function useUpdateVehicleOdometer() {
       }
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
