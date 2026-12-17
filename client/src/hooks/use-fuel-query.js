@@ -4,6 +4,7 @@ import trim from "lodash/trim";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { VEHICLES_QUERY_KEY, ODOMETER_LOGS_QUERY_KEY } from "./use-vehicles-query";
+import { invalidateDashboardQueries } from "./use-dashboard-query";
 
 export const FUEL_QUERY_KEY = ["fuel-expenses"];
 export const FUEL_STATS_QUERY_KEY = ["fuel-stats"];
@@ -152,6 +153,7 @@ export function useAddFuelExpense() {
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
+      invalidateDashboardQueries(queryClient);
     },
   });
 }
@@ -190,6 +192,7 @@ export function useUpdateFuelExpense() {
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
+      invalidateDashboardQueries(queryClient);
     },
   });
 }
@@ -215,6 +218,7 @@ export function useDeleteFuelExpense() {
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
+      invalidateDashboardQueries(queryClient);
     },
   });
 }

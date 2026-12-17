@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import get from "lodash/get";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { BadgeSkeleton, CardItemSkeleton } from "@/components/skeletons";
+import { DashboardRecentActivitySkeleton } from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Fuel, Wrench } from "lucide-react";
 
 export function RecentActivityCard({ activityList = [], isLoading = false }) {
@@ -14,7 +15,7 @@ export function RecentActivityCard({ activityList = [], isLoading = false }) {
           <CardDescription className="text-xs mt-0.5">Latest fuel refills and service logs</CardDescription>
         </div>
         {isLoading ? (
-          <BadgeSkeleton className="w-16" />
+          <Skeleton className="h-4 w-14 rounded" />
         ) : (
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
             {activityList.length} entries
@@ -24,17 +25,14 @@ export function RecentActivityCard({ activityList = [], isLoading = false }) {
 
       <CardContent className="p-0">
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            <CardItemSkeleton />
-            <CardItemSkeleton />
-            <CardItemSkeleton />
-          </div>
+          <DashboardRecentActivitySkeleton />
         ) : activityList.length > 0 ? (
           <div className="divide-y divide-border">
             {activityList.map((item, index) => {
-              const isFuel = item.type === "fuel";
-              const dateStr = item.date
-                ? new Date(item.date).toLocaleDateString("en-US", {
+              const isFuel = get(item, "type") === "fuel";
+              const rawDate = get(item, "date");
+              const dateStr = rawDate
+                ? new Date(rawDate).toLocaleDateString("en-US", {
                     month: "short",
                     day: "numeric",
                   })
@@ -42,7 +40,7 @@ export function RecentActivityCard({ activityList = [], isLoading = false }) {
 
               return (
                 <div
-                  key={item.id || index}
+                  key={get(item, "id", index)}
                   className="flex items-center justify-between px-5 py-3.5 gap-3 hover:bg-secondary/40 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -56,7 +54,7 @@ export function RecentActivityCard({ activityList = [], isLoading = false }) {
                       {isFuel ? <Fuel className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="font-medium text-sm text-foreground truncate">{item.title}</h4>
+                      <h4 className="font-medium text-sm text-foreground truncate">{get(item, "title")}</h4>
                       <p className="text-xs text-muted-foreground truncate">
                         {isFuel ? "Fuel Refill" : "Maintenance"} · {dateStr}
                       </p>
@@ -64,7 +62,7 @@ export function RecentActivityCard({ activityList = [], isLoading = false }) {
                   </div>
 
                   <div className="text-right shrink-0 font-semibold text-sm text-foreground tabular-nums">
-                    PKR {Number(item.cost).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    PKR {Number(get(item, "cost")).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               );

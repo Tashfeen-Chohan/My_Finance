@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { DEFAULT_PREFERENCES } from "@/constants/preferences";
+import { DASHBOARD_REMINDERS_KEY } from "./use-dashboard-query";
 
 export const PREFERENCES_QUERY_KEY = ["user-preferences"];
 
@@ -39,7 +40,7 @@ export function useUpdatePreferences() {
         queryClient.setQueryData(PREFERENCES_QUERY_KEY, updatedData);
         queryClient.invalidateQueries({ queryKey: PREFERENCES_QUERY_KEY });
         queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard-upcoming-reminders"] });
+        queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
       }
     },
   });

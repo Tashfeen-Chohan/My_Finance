@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import get from "lodash/get";
 import {
   useDashboardStats,
@@ -18,9 +19,16 @@ import { useDefaultVehicle } from "@/hooks/use-vehicles-query";
 
 export default function DashboardPage() {
   const { defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
+  const [monthlyPagination, setMonthlyPagination] = useState({ vehicleId: null, page: 1 });
+  const monthlyPage = monthlyPagination.vehicleId === defaultVehicleId ? monthlyPagination.page : 1;
+  const setMonthlyPage = (page) => setMonthlyPagination({ vehicleId: defaultVehicleId, page });
 
   const { data: statsData, isLoading: isStatsLoading } = useDashboardStats(defaultVehicleId);
-  const { data: monthlyComparison = [], isLoading: isMonthlyLoading } = useDashboardMonthlyComparison(defaultVehicleId);
+  const {
+    data: monthlyComparison,
+    isLoading: isMonthlyLoading,
+    isFetching: isMonthlyFetching,
+  } = useDashboardMonthlyComparison({ vehicleId: defaultVehicleId, page: monthlyPage, limit: 6 });
   const { data: recentActivity = [], isLoading: isActivityLoading } = useDashboardRecentActivity(defaultVehicleId);
   const { data: upcomingServices = [], isLoading: isRemindersLoading } = useDashboardUpcomingReminders(defaultVehicleId);
 
@@ -30,8 +38,8 @@ export default function DashboardPage() {
   const activityLoading = waitingForVehicleId || isActivityLoading;
   const remindersLoading = waitingForVehicleId || isRemindersLoading;
 
-  const expenses = statsData?.expenses || {};
-  const vehiclesCount = statsData?.vehicles || {};
+  const expenses = get(statsData, "expenses");
+  const vehiclesCount = get(statsData, "vehicles");
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 sm:space-y-8 pb-8 sm:pb-12">
@@ -55,6 +63,8 @@ export default function DashboardPage() {
       <MonthlyComparisonCard
         data={monthlyComparison}
         isLoading={monthlyLoading}
+        isFetching={isMonthlyFetching}
+        onPageChange={setMonthlyPage}
       />
 
       {/* Grid Layout for Reminders & Recent Activity */}

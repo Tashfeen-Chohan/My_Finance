@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useVehicleStore } from "@/stores/use-vehicle-store";
-import { DASHBOARD_REMINDERS_KEY } from "./use-dashboard-query";
+import { DASHBOARD_REMINDERS_KEY, DASHBOARD_STATS_KEY } from "./use-dashboard-query";
 
 export const VEHICLES_QUERY_KEY = ["vehicles"];
 export const DEFAULT_VEHICLE_QUERY_KEY = ["default-vehicle"];
@@ -85,6 +85,7 @@ export function useAddVehicle() {
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
+      queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
     },
   });
 }
@@ -211,6 +212,7 @@ export function useDeleteVehicle() {
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-stats"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance-expenses", "upcoming"] });
+      queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
     },
   });
 }

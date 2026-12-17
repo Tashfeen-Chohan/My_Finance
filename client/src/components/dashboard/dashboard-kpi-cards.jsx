@@ -1,13 +1,24 @@
 "use client";
 
+import get from "lodash/get";
 import { KpiStatCards } from "@/components/common/kpi-stat-cards";
 import { Wallet, Fuel, Wrench, Car } from "lucide-react";
 
-export function DashboardKpiCards({ expenses = {}, vehicles = {}, isLoading = false }) {
-  const grandTotal = expenses.grandTotalSpend || 0;
-  const fuelSpend = expenses.totalFuelSpend || 0;
-  const maintenanceSpend = expenses.totalMaintenanceSpend || 0;
-  const totalVehicles = vehicles.total || 0;
+export function DashboardKpiCards({ expenses, vehicles, isLoading = false }) {
+  if (isLoading) {
+    return <KpiStatCards isLoading />;
+  }
+
+  if (!expenses || !vehicles) {
+    return null;
+  }
+
+  const grandTotal = get(expenses, "grandTotalSpend");
+  const fuelSpend = get(expenses, "totalFuelSpend");
+  const fuelVolume = get(expenses, "totalFuelVolume");
+  const maintenanceSpend = get(expenses, "totalMaintenanceSpend");
+  const maintenanceCount = get(expenses, "maintenanceCount");
+  const totalVehicles = get(vehicles, "total");
 
   const cards = [
     {
@@ -22,7 +33,7 @@ export function DashboardKpiCards({ expenses = {}, vehicles = {}, isLoading = fa
       id: "fuel-spend",
       label: "Fuel Spend",
       value: `PKR ${fuelSpend.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
-      sublabel: `${expenses.totalFuelVolume || 0} L total volume`,
+      sublabel: `${fuelVolume} L total volume`,
       icon: <Fuel className="h-4 w-4" />,
       iconBg: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
     },
@@ -30,7 +41,7 @@ export function DashboardKpiCards({ expenses = {}, vehicles = {}, isLoading = fa
       id: "maintenance-spend",
       label: "Maintenance",
       value: `PKR ${maintenanceSpend.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
-      sublabel: `${expenses.maintenanceCount || 0} service logs`,
+      sublabel: `${maintenanceCount} service logs`,
       icon: <Wrench className="h-4 w-4" />,
       iconBg: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
     },
@@ -44,5 +55,5 @@ export function DashboardKpiCards({ expenses = {}, vehicles = {}, isLoading = fa
     },
   ];
 
-  return <KpiStatCards cards={cards} isLoading={isLoading} />;
+  return <KpiStatCards cards={cards} />;
 }

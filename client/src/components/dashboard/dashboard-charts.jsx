@@ -1,16 +1,18 @@
 "use client";
 
-import React from "react";
+import get from "lodash/get";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function DashboardCharts({ expenses = {}, isLoading = false }) {
-  const fuelSpend = expenses.totalFuelSpend || 0;
-  const maintenanceSpend = expenses.totalMaintenanceSpend || 0;
-  const grandTotal = expenses.grandTotalSpend || 1;
+export function DashboardCharts({ expenses, isLoading = false }) {
+  if (!isLoading && !expenses) {
+    return null;
+  }
 
-  const fuelPct = Math.round((fuelSpend / grandTotal) * 100) || 0;
-  const maintenancePct = Math.round((maintenanceSpend / grandTotal) * 100) || 0;
+  const fuelPct = get(expenses, "fuelPct");
+  const maintenancePct = get(expenses, "maintenancePct");
+  const totalFuelVolume = get(expenses, "totalFuelVolume");
+  const maintenanceCount = get(expenses, "maintenanceCount");
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
@@ -83,13 +85,13 @@ export function DashboardCharts({ expenses = {}, isLoading = false }) {
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-muted-foreground text-xs sm:text-sm">Fuel Volume Consumed</span>
                 <span className="font-semibold tabular-nums text-foreground">
-                  {expenses.totalFuelVolume || 0} L
+                  {totalFuelVolume} L
                 </span>
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-muted-foreground text-xs sm:text-sm">Maintenance Jobs Logged</span>
                 <span className="font-semibold tabular-nums text-foreground">
-                  {expenses.maintenanceCount || 0} services
+                  {maintenanceCount} services
                 </span>
               </div>
             </div>

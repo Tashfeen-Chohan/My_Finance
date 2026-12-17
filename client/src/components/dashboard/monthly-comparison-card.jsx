@@ -1,85 +1,92 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
+import get from "lodash/get";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Layers } from "lucide-react";
+import { Layers, ChevronLeft, ChevronRight, Calendar, RotateCcw, Loader2 } from "lucide-react";
 import { MonthlyComparisonSkeleton } from "./monthly-comparison-skeleton";
 
-export function MonthlyComparisonCard({ data = [], isLoading = false }) {
+const formatCurrency = (val) => {
+  if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(val >= 10000 ? 0 : 1)}k`;
+  return Math.round(val).toLocaleString();
+};
+
+export function MonthlyComparisonCard({
+  data,
+  isLoading = false,
+  isFetching = false,
+  onPageChange,
+}) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all"); // "all" | "fuel" | "maintenance"
   const [isAnimated, setIsAnimated] = useState(false);
 
+  const months = get(data, "months", []);
+  const pagination = get(data, "pagination", {});
+  const pageKey = get(pagination, "page", 1);
+
   useEffect(() => {
     const timer = setTimeout(() => setIsAnimated(true), 50);
     return () => clearTimeout(timer);
-  }, [data, activeFilter]);
+  }, [pageKey, months.length, activeFilter]);
+
+  if (isLoading) {
+    return <MonthlyComparisonSkeleton />;
+  }
+
+  if (!data) {
+    return null;
+  }
 
   const handleFilterChange = (filter) => {
     setIsAnimated(false);
+    setHoveredIndex(null);
     setActiveFilter(filter);
   };
 
-  const metrics = useMemo(() => {
-    if (!data || data.length === 0) {
-      return { maxSpend: 1000, totalPeriod: 0, totalFuel: 0, totalMaint: 0, avgMonthly: 0, peakMonth: null };
-    }
-
-    let maxVal = 0;
-    let totalPeriod = 0;
-    let totalFuel = 0;
-    let totalMaint = 0;
-    let peakMonth = data[0];
-
-    data.forEach((item) => {
-      const fuelVal = item.fuel || 0;
-      const maintVal = item.maintenance || 0;
-      const totalVal = item.total || 0;
-
-      totalFuel += fuelVal;
-      totalMaint += maintVal;
-      totalPeriod += totalVal;
-
-      if (activeFilter === "fuel") {
-        maxVal = Math.max(maxVal, fuelVal);
-      } else if (activeFilter === "maintenance") {
-        maxVal = Math.max(maxVal, maintVal);
-      } else {
-        maxVal = Math.max(maxVal, fuelVal, maintVal, totalVal);
-      }
-
-      if (totalVal > (peakMonth?.total || 0)) {
-        peakMonth = item;
-      }
-    });
-
-    const maxSpend = maxVal > 0 ? maxVal * 1.15 : 1000;
-    const avgMonthly = data.length > 0 ? totalPeriod / data.length : 0;
-
-    return { maxSpend, totalPeriod, totalFuel, totalMaint, avgMonthly, peakMonth };
-  }, [data, activeFilter]);
-
-  const formatCurrency = (val) => {
-    if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k`;
-    return val.toLocaleString();
+  const handlePageChange = (nextPage) => {
+    setHoveredIndex(null);
+    onPageChange?.(nextPage);
   };
 
+  const avgMonthly = get(data, `avgMonthlyCost.${activeFilter}`, 0);
+  const maxSpend = get(data, `maxSpend.${activeFilter}`, 1);
+  const effectiveMax = Math.max(maxSpend, avgMonthly) || 1;
+  const showAvgLine = avgMonthly > 0;
+  const avgPercent = showAvgLine
+    ? Math.max(10, Math.min(100, (avgMonthly / effectiveMax) * 100))
+    : 0;
+
+  const totalMonths = get(pagination, "totalMonths", 0);
+  const hoveredItem = hoveredIndex !== null ? months[hoveredIndex] : null;
+
   return (
-    <Card>
-      <CardHeader className="p-5 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border">
+    <Card className="overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 space-y-0">
         <div>
           <CardTitle className="text-base font-semibold">Monthly Spending</CardTitle>
-          <CardDescription className="text-xs mt-0.5">
-            Avg. monthly spend:{" "}
-            <span className="font-semibold text-foreground tabular-nums">
-              PKR {Math.round(metrics.avgMonthly).toLocaleString()}
+          <CardDescription className="text-xs mt-0.5 flex items-center gap-1.5 flex-wrap">
+            {showAvgLine && (
+              <span
+                aria-hidden="true"
+                className="inline-block w-3.5 border-t-2 border-dashed border-amber-500 dark:border-amber-400"
+              />
+            )}
+            <span>
+              Avg. monthly:{" "}
+              <span className="font-semibold text-foreground tabular-nums">
+                PKR {avgMonthly.toLocaleString()}
+              </span>
+              {totalMonths > 0 && (
+                <span className="text-muted-foreground"> ({totalMonths} mo)</span>
+              )}
             </span>
           </CardDescription>
         </div>
 
-        {!isLoading && (
-          <div className="inline-flex items-center rounded-lg bg-secondary p-1 text-xs self-start sm:self-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
+          <div className="inline-flex items-center rounded-lg bg-secondary p-1 text-xs self-start sm:self-auto shrink-0">
             {[
               { id: "all", label: "All" },
               { id: "fuel", label: "Fuel" },
@@ -99,13 +106,72 @@ export function MonthlyComparisonCard({ data = [], isLoading = false }) {
               </button>
             ))}
           </div>
-        )}
+
+          {months.length > 0 && (
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {pagination.page > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(1)}
+                  disabled={isFetching}
+                  className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-border bg-background hover:bg-secondary px-2.5 h-8 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                  title="Jump to latest months"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Latest</span>
+                </button>
+              )}
+
+              <div className="flex flex-1 sm:flex-initial items-center justify-between gap-1 rounded-xl bg-secondary p-1 border border-border/60">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                  disabled={!pagination.hasPrev || isFetching}
+                  aria-label="Older months"
+                  title="Older months"
+                  className="inline-flex items-center justify-center gap-1 h-7 px-2 sm:px-2.5 rounded-lg text-xs font-medium bg-card text-foreground shadow-xs hover:bg-background transition-all cursor-pointer disabled:opacity-35 disabled:pointer-events-none disabled:shadow-none"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Older</span>
+                </button>
+
+                <div className="flex items-center justify-center gap-1.5 px-2.5 text-xs font-medium text-foreground tabular-nums min-w-0">
+                  {isFetching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0 text-primary" />
+                  ) : (
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  )}
+                  <span className="truncate">{pagination.rangeLabel}</span>
+                  {pagination.totalPages > 1 && (
+                    <span className="rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground shrink-0">
+                      {pagination.page}/{pagination.totalPages}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                  disabled={!pagination.hasNext || isFetching}
+                  aria-label="Newer months"
+                  title="Newer months"
+                  className="inline-flex items-center justify-center gap-1 h-7 px-2 sm:px-2.5 rounded-lg text-xs font-medium bg-card text-foreground shadow-xs hover:bg-background transition-all cursor-pointer disabled:opacity-35 disabled:pointer-events-none disabled:shadow-none"
+                >
+                  <span className="sm:hidden">Newer</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </CardHeader>
 
-      <CardContent className="p-5 space-y-4">
-        {isLoading ? (
-          <MonthlyComparisonSkeleton />
-        ) : !data || data.length === 0 ? (
+      <CardContent
+        className={`p-4 sm:p-5 space-y-4 transition-opacity duration-200 ${
+          isFetching ? "opacity-65" : "opacity-100"
+        }`}
+      >
+        {months.length === 0 ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
             <div className="space-y-2">
               <Layers className="h-7 w-7 mx-auto text-muted-foreground/40" />
@@ -131,22 +197,29 @@ export function MonthlyComparisonCard({ data = [], isLoading = false }) {
                 )}
               </div>
 
-              <div className="min-h-7 flex items-center text-xs tabular-nums">
-                {hoveredIndex !== null && data[hoveredIndex] ? (
-                  <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-1 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-xs">
-                    <span className="font-semibold text-foreground">{data[hoveredIndex].label}</span>
-                    <div className="flex items-center gap-3">
-                      {(activeFilter === "all" || activeFilter === "fuel") && (
-                        <span className="text-teal-600 dark:text-teal-400 font-medium">
-                          Fuel: PKR {data[hoveredIndex].fuel.toLocaleString()}
-                        </span>
-                      )}
-                      {(activeFilter === "all" || activeFilter === "maintenance") && (
-                        <span className="text-sky-600 dark:text-sky-400 font-medium">
-                          Service: PKR {data[hoveredIndex].maintenance.toLocaleString()}
-                        </span>
-                      )}
-                    </div>
+              <div className="h-12 sm:h-8 flex items-center text-xs tabular-nums">
+                {hoveredItem ? (
+                  <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center gap-x-2 sm:gap-x-3 gap-y-1 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-[11px] sm:text-xs leading-4">
+                    <span className="font-semibold text-foreground truncate">{hoveredItem.label}</span>
+                    {activeFilter === "all" && (
+                      <span className="text-foreground font-semibold text-right sm:text-left sm:order-last truncate">
+                        Total: PKR {hoveredItem.total.toLocaleString()}
+                      </span>
+                    )}
+                    {(activeFilter === "all" || activeFilter === "fuel") && (
+                      <span className="text-teal-600 dark:text-teal-400 font-medium truncate">
+                        Fuel: PKR {hoveredItem.fuel.toLocaleString()}
+                      </span>
+                    )}
+                    {(activeFilter === "all" || activeFilter === "maintenance") && (
+                      <span
+                        className={`text-sky-600 dark:text-sky-400 font-medium truncate ${
+                          activeFilter === "all" ? "text-right sm:text-left" : ""
+                        }`}
+                      >
+                        Service: PKR {hoveredItem.maintenance.toLocaleString()}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <span className="text-muted-foreground text-[11px]">Tap or hover a month to inspect</span>
@@ -155,45 +228,71 @@ export function MonthlyComparisonCard({ data = [], isLoading = false }) {
             </div>
 
             {/* Clean Chart Area */}
-            <div className="relative pt-4 pb-2">
+            <div className="relative pt-4">
               {/* Y-Axis Grid Lines */}
-              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pt-4 pb-8">
+              <div className="absolute inset-x-0 top-6 bottom-11 flex flex-col justify-between pointer-events-none">
                 {[1, 0.66, 0.33, 0].map((pct, i) => (
                   <div key={i} className="flex items-center w-full gap-1.5 sm:gap-2">
-                    <span className="text-[10px] tabular-nums text-muted-foreground shrink-0 w-8 sm:w-9 text-right">
-                      {formatCurrency(metrics.maxSpend * pct)}
+                    <span className="text-[10px] tabular-nums text-muted-foreground shrink-0 w-8 sm:w-9 text-right leading-none">
+                      {formatCurrency(effectiveMax * pct)}
                     </span>
                     <div className="w-full border-b border-border/60" />
                   </div>
                 ))}
               </div>
 
+              {/* Dotted Average Line */}
+              {showAvgLine && (
+                <div className="absolute inset-x-0 top-6 bottom-11 pl-9 sm:pl-11 pr-0.5 pointer-events-none z-10">
+                  <div
+                    style={{ bottom: `${avgPercent}%` }}
+                    className="absolute inset-x-0 h-0"
+                    aria-label={`Average monthly spend: PKR ${avgMonthly.toLocaleString()}`}
+                  >
+                    <div className="w-full border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
+                    <span className="absolute right-0 bottom-1 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
+                      Avg: PKR {Math.round(avgMonthly).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Bars */}
               <div
-                className="relative grid gap-1 sm:gap-4 items-end h-52 sm:h-64 pl-9 sm:pl-11 pr-0.5 pb-2"
+                className="relative grid gap-1 sm:gap-4 items-end h-60 sm:h-72 pl-9 sm:pl-11 pr-0.5"
                 style={{
-                  gridTemplateColumns: `repeat(${data.length || 1}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${months.length || 1}, minmax(0, 1fr))`,
                 }}
               >
-                {data.map((item, index) => {
-                  const fuelHeightPercent = Math.max(0, (item.fuel / metrics.maxSpend) * 100);
-                  const maintHeightPercent = Math.max(0, (item.maintenance / metrics.maxSpend) * 100);
+                {months.map((item, index) => {
+                  const fuelHeightPercent = Math.max(0, (item.fuel / effectiveMax) * 100);
+                  const maintHeightPercent = Math.max(0, (item.maintenance / effectiveMax) * 100);
                   const isHovered = hoveredIndex === index;
 
                   const showFuel = activeFilter === "all" || activeFilter === "fuel";
                   const showMaint = activeFilter === "all" || activeFilter === "maintenance";
+                  const barTotal =
+                    activeFilter === "fuel"
+                      ? item.fuel
+                      : activeFilter === "maintenance"
+                      ? item.maintenance
+                      : item.total;
 
                   return (
                     <div
-                      key={item.label || index}
-                      onMouseEnter={() => setHoveredIndex(index)}
-                      onMouseLeave={() => setHoveredIndex(null)}
+                      key={item.key || index}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse") setHoveredIndex(index);
+                      }}
+                      onPointerLeave={(e) => {
+                        if (e.pointerType === "mouse") setHoveredIndex(null);
+                      }}
                       onClick={() => setHoveredIndex(isHovered ? null : index)}
-                      className={`group relative flex flex-col items-center h-full justify-end rounded-lg transition-colors px-1 pt-2 cursor-pointer ${
+                      className={`group relative flex flex-col items-center h-full justify-end rounded-lg transition-colors px-0.5 sm:px-1 pt-2 cursor-pointer ${
                         isHovered ? "bg-secondary/60" : "hover:bg-secondary/30"
                       }`}
                     >
-                      <div className="flex items-end justify-center gap-1 sm:gap-1.5 w-full h-full pb-2">
+                      <div className="flex items-end justify-center gap-1 sm:gap-1.5 w-full flex-1 pb-2">
                         {showFuel && (
                           <div className="relative flex-1 flex flex-col items-center h-full justify-end overflow-hidden">
                             <div
@@ -223,13 +322,23 @@ export function MonthlyComparisonCard({ data = [], isLoading = false }) {
                         )}
                       </div>
 
-                      <span
-                        className={`text-[11px] font-medium truncate transition-colors ${
-                          isHovered ? "text-foreground font-semibold" : "text-muted-foreground"
-                        }`}
-                      >
-                        {item.monthName}
-                      </span>
+                      <div className="h-9 w-full flex flex-col items-center justify-start pt-0.5 text-center min-w-0">
+                        <span
+                          className={`text-[11px] font-medium truncate max-w-full leading-tight transition-colors ${
+                            isHovered ? "text-foreground font-semibold" : "text-muted-foreground"
+                          }`}
+                        >
+                          {item.monthName}
+                        </span>
+                        <span
+                          className={`text-[10px] sm:text-[11px] font-semibold tabular-nums leading-tight mt-0.5 truncate max-w-full ${
+                            isHovered ? "text-foreground" : "text-foreground/85"
+                          }`}
+                        >
+                          <span className="sm:hidden">{formatCurrency(barTotal)}</span>
+                          <span className="hidden sm:inline">{Math.round(barTotal).toLocaleString()}</span>
+                        </span>
+                      </div>
                     </div>
                   );
                 })}

@@ -4,7 +4,7 @@ import trim from "lodash/trim";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { VEHICLES_QUERY_KEY, ODOMETER_LOGS_QUERY_KEY } from "./use-vehicles-query";
-import { DASHBOARD_REMINDERS_KEY, DASHBOARD_STATS_KEY } from "./use-dashboard-query";
+import { invalidateDashboardQueries } from "./use-dashboard-query";
 
 export const MAINTENANCE_QUERY_KEY = ["maintenance-expenses"];
 export const MAINTENANCE_STATS_QUERY_KEY = ["maintenance-stats"];
@@ -142,8 +142,7 @@ export function useAddMaintenance() {
       queryClient.invalidateQueries({ queryKey: MAINTENANCE_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: UPCOMING_MAINTENANCE_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
+      invalidateDashboardQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
@@ -168,8 +167,7 @@ export function useUpdateMaintenance() {
       queryClient.invalidateQueries({ queryKey: MAINTENANCE_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: UPCOMING_MAINTENANCE_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
+      invalidateDashboardQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },
@@ -194,8 +192,7 @@ export function useDeleteMaintenance() {
       queryClient.invalidateQueries({ queryKey: MAINTENANCE_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: UPCOMING_MAINTENANCE_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_REMINDERS_KEY });
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
+      invalidateDashboardQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["fuel-gauge"] });
     },

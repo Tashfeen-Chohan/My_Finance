@@ -1,36 +1,79 @@
 "use client";
 
-import React from "react";
+import get from "lodash/get";
+import sortBy from "lodash/sortBy";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { BadgeSkeleton, MaintenanceRemindersSkeleton } from "@/components/skeletons";
+import { DashboardRemindersSkeleton } from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, Wrench, Droplet, Fuel, AlertTriangle } from "lucide-react";
+
+const REMINDER_STYLE_MAP = {
+  fuel_empty: {
+    iconClass: "bg-destructive/10 text-destructive",
+    textClass: "text-destructive",
+  },
+  fuel_reserve: {
+    iconClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    textClass: "text-amber-600 dark:text-amber-400",
+  },
+  oil_change: {
+    iconClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+    textClass: "text-sky-600 dark:text-sky-400",
+  },
+  service: {
+    iconClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+    textClass: "text-sky-600 dark:text-sky-400",
+  },
+};
+
+const getRemainingClass = (remainingKm, type) => {
+  if (remainingKm <= 0 && type !== "fuel_reserve") return "text-destructive";
+  return get(REMINDER_STYLE_MAP, `${type}.textClass`, "text-sky-600 dark:text-sky-400");
+};
+
+const formatRemainingText = (rem) => {
+  if (rem.remainingKm <= 0) {
+    if (rem.type === "fuel_reserve") return "In Reserve Zone";
+    if (rem.type === "fuel_empty") return "Empty / Refill Now";
+    return `Overdue (${Math.abs(rem.remainingKm).toLocaleString()} ${rem.unit})`;
+  }
+  return `In ${rem.remainingKm.toLocaleString()} ${rem.unit}`;
+};
 
 export function DashboardRemindersCard({ upcomingServices = [], isLoading = false }) {
   const maintenanceItems = Array.isArray(upcomingServices)
     ? upcomingServices
-    : upcomingServices?.maintenance || [];
-  const fuelReminder = Array.isArray(upcomingServices) ? null : upcomingServices?.fuel;
+    : get(upcomingServices, "maintenance", []);
+  const fuelReminder = Array.isArray(upcomingServices) ? null : get(upcomingServices, "fuel", null);
 
   const reminders = [];
 
   if (fuelReminder) {
-    if (fuelReminder.expectedReserveOdometer) {
+    const fuelUnit = get(fuelReminder, "unit");
+    const expectedReserve = get(fuelReminder, "expectedReserveOdometer");
+    const expectedEmpty = get(fuelReminder, "expectedEmptyOdometer");
+
+    if (expectedReserve) {
       reminders.push({
         id: "fuel-reserve-target",
         type: "fuel_reserve",
         title: "Expected Reserve Odometer",
-        targetOdometer: fuelReminder.expectedReserveOdometer,
-        displayRange: `${fuelReminder.expectedReserveOdometer.toLocaleString()} km`,
+        targetOdometer: expectedReserve,
+        displayRange: `${expectedReserve.toLocaleString()} ${fuelUnit}`,
+        remainingKm: get(fuelReminder, "kmToReserve", null),
+        unit: fuelUnit,
         label: "Fuel Reserve",
       });
     }
-    if (fuelReminder.expectedEmptyOdometer) {
+    if (expectedEmpty) {
       reminders.push({
         id: "fuel-empty-target",
         type: "fuel_empty",
         title: "Expected Tank Empty",
-        targetOdometer: fuelReminder.expectedEmptyOdometer,
-        displayRange: `${fuelReminder.expectedEmptyOdometer.toLocaleString()} km`,
+        targetOdometer: expectedEmpty,
+        displayRange: `${expectedEmpty.toLocaleString()} ${fuelUnit}`,
+        remainingKm: get(fuelReminder, "kmRemaining", null),
+        unit: fuelUnit,
         label: "Tank Empty",
       });
     }
@@ -38,6 +81,7 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
 
   maintenanceItems.forEach((item) => {
     const maintenanceId = item.id || item._id;
+    const unit = get(item, "mileageUnit");
 
     const oilMin = item.nextOilChangeOdometerMin ?? (item.nextOilChangeOdometerMax ? null : item.nextOilChangeOdometer);
     const oilMax = item.nextOilChangeOdometerMax ?? (item.nextOilChangeOdometerMin ? null : item.nextOilChangeOdometer);
@@ -45,8 +89,8 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
     if (!item.isOilChangeCompleted && (oilMin || oilMax)) {
       const displayRange =
         oilMin && oilMax && oilMin !== oilMax
-          ? `${oilMin.toLocaleString()} – ${oilMax.toLocaleString()} km`
-          : `${(oilMin || oilMax).toLocaleString()} km`;
+          ? `${oilMin.toLocaleString()} – ${oilMax.toLocaleString()} ${unit}`
+          : `${(oilMin || oilMax).toLocaleString()} ${unit}`;
 
       reminders.push({
         id: `${maintenanceId}-oil`,
@@ -55,6 +99,8 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
         title: item.title,
         targetOdometer: oilMin || oilMax || 0,
         displayRange,
+        remainingKm: get(item, "oilRemainingKm", null),
+        unit,
         label: "Oil Change",
       });
     }
@@ -65,8 +111,8 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
     if (!item.isServiceCompleted && (serviceMin || serviceMax)) {
       const displayRange =
         serviceMin && serviceMax && serviceMin !== serviceMax
-          ? `${serviceMin.toLocaleString()} – ${serviceMax.toLocaleString()} km`
-          : `${(serviceMin || serviceMax).toLocaleString()} km`;
+          ? `${serviceMin.toLocaleString()} – ${serviceMax.toLocaleString()} ${unit}`
+          : `${(serviceMin || serviceMax).toLocaleString()} ${unit}`;
 
       reminders.push({
         id: `${maintenanceId}-service`,
@@ -75,12 +121,14 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
         title: item.title,
         targetOdometer: serviceMin || serviceMax || 0,
         displayRange,
+        remainingKm: get(item, "serviceRemainingKm", null),
+        unit,
         label: "Service",
       });
     }
   });
 
-  reminders.sort((a, b) => a.targetOdometer - b.targetOdometer);
+  const sortedReminders = sortBy(reminders, "targetOdometer");
 
   return (
     <Card className="overflow-hidden">
@@ -90,29 +138,24 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
           <CardDescription className="text-xs mt-0.5">Fuel range and service odometer targets</CardDescription>
         </div>
         {isLoading ? (
-          <BadgeSkeleton className="w-16" />
+          <Skeleton className="h-4 w-14 rounded" />
         ) : (
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
-            {reminders.length} active
+            {sortedReminders.length} active
           </span>
         )}
       </CardHeader>
 
       <CardContent className="p-0">
         {isLoading ? (
-          <div className="p-4">
-            <MaintenanceRemindersSkeleton />
-          </div>
-        ) : reminders.length > 0 ? (
+          <DashboardRemindersSkeleton />
+        ) : sortedReminders.length > 0 ? (
           <div className="divide-y divide-border">
-            {reminders.map((rem) => {
+            {sortedReminders.map((rem) => {
               const isOil = rem.type === "oil_change";
               const isFuelReserve = rem.type === "fuel_reserve";
               const isFuelEmpty = rem.type === "fuel_empty";
-
-              let iconStyle = "bg-sky-500/10 text-sky-600 dark:text-sky-400";
-              if (isFuelReserve) iconStyle = "bg-amber-500/10 text-amber-600 dark:text-amber-400";
-              else if (isFuelEmpty) iconStyle = "bg-destructive/10 text-destructive";
+              const iconStyle = get(REMINDER_STYLE_MAP, `${rem.type}.iconClass`);
 
               return (
                 <div
@@ -137,8 +180,15 @@ export function DashboardRemindersCard({ upcomingServices = [], isLoading = fals
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0 text-xs sm:text-sm font-semibold text-foreground tabular-nums">
-                    {rem.displayRange}
+                  <div className="text-right shrink-0">
+                    <div className="text-xs sm:text-sm font-semibold text-foreground tabular-nums">
+                      {rem.displayRange}
+                    </div>
+                    {rem.remainingKm !== null && rem.remainingKm !== undefined && (
+                      <p className={`text-[11px] font-medium tabular-nums mt-0.5 ${getRemainingClass(rem.remainingKm, rem.type)}`}>
+                        {formatRemainingText(rem)}
+                      </p>
+                    )}
                   </div>
                 </div>
               );

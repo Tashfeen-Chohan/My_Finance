@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import _ from "lodash";
 import { FuelExpense } from "../models/FuelExpense";
 import { MaintenanceExpense } from "../models/MaintenanceExpense";
 import { vehicleRepository } from "../repositories/vehicleRepository";
@@ -19,6 +20,8 @@ export interface DashboardStats {
     totalMaintenanceSpend: number;
     maintenanceCount: number;
     grandTotalSpend: number;
+    fuelPct: number;
+    maintenancePct: number;
   };
 }
 
@@ -32,6 +35,7 @@ export interface RecentActivityItem {
 }
 
 export interface MonthlyComparisonItem {
+  key: string;
   year: number;
   month: number;
   monthName: string;
@@ -41,24 +45,58 @@ export interface MonthlyComparisonItem {
   total: number;
 }
 
+export interface DashboardMonthlyComparisonResult {
+  months: MonthlyComparisonItem[];
+  avgMonthlyCost: {
+    all: number;
+    fuel: number;
+    maintenance: number;
+  };
+  maxSpend: {
+    all: number;
+    fuel: number;
+    maintenance: number;
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    totalMonths: number;
+    totalPages: number;
+    hasPrev: boolean;
+    hasNext: boolean;
+    rangeLabel: string;
+  };
+}
+
 export const getDashboardStats = async (userId: string, vehicleId: string): Promise<DashboardStats> => {
-  const [vehicles, fuelData, maintenanceData] = await Promise.all([
-    vehicleRepository.findByUserId(userId),
+  const [totalVehicles, fuelData, maintenanceData] = await Promise.all([
+    vehicleRepository.countByUserId(userId),
     fuelExpenseRepository.aggregateTotalFuelCost(userId, vehicleId),
     maintenanceExpenseRepository.aggregateTotalMaintenanceCost(userId, vehicleId),
   ]);
 
+  const totalFuelSpend = Number(_.get(fuelData, "totalCost", 0).toFixed(2));
+  const totalFuelVolume = Number(_.get(fuelData, "totalVolume", 0).toFixed(2));
+  const totalMaintenanceSpend = Number(_.get(maintenanceData, "totalCost", 0).toFixed(2));
+  const maintenanceCount = Number(_.get(maintenanceData, "count", 0));
+  const grandTotalSpend = Number((totalFuelSpend + totalMaintenanceSpend).toFixed(2));
+
+  const fuelPct = grandTotalSpend > 0 ? Math.round((totalFuelSpend / grandTotalSpend) * 100) : 0;
+  const maintenancePct = grandTotalSpend > 0 ? 100 - fuelPct : 0;
+
   return {
     vehicles: {
-      total: vehicles.length,
-      active: vehicles.length,
+      total: totalVehicles,
+      active: totalVehicles,
     },
     expenses: {
-      totalFuelSpend: Number(fuelData.totalCost.toFixed(2)),
-      totalFuelVolume: Number(fuelData.totalVolume.toFixed(2)),
-      totalMaintenanceSpend: Number(maintenanceData.totalCost.toFixed(2)),
-      maintenanceCount: maintenanceData.count,
-      grandTotalSpend: Number((fuelData.totalCost + maintenanceData.totalCost).toFixed(2)),
+      totalFuelSpend,
+      totalFuelVolume,
+      totalMaintenanceSpend,
+      maintenanceCount,
+      grandTotalSpend,
+      fuelPct,
+      maintenancePct,
     },
   };
 };
@@ -66,20 +104,28 @@ export const getDashboardStats = async (userId: string, vehicleId: string): Prom
 export const getDashboardRecentActivity = async (
   userId: string,
   vehicleId: string,
-  limitPerCategory = 3
+  limit = 5
 ): Promise<RecentActivityItem[]> => {
   const filter = { userId, vehicleId, isDeleted: false };
 
   const [fuelExpenses, maintenanceExpenses] = await Promise.all([
-    FuelExpense.find(filter).sort({ date: -1 }).limit(limitPerCategory).lean(),
-    MaintenanceExpense.find(filter).sort({ date: -1 }).limit(limitPerCategory).lean(),
+    FuelExpense.find(filter)
+      .select("quantity totalCost date vehicleId")
+      .sort({ date: -1 })
+      .limit(limit)
+      .lean(),
+    MaintenanceExpense.find(filter)
+      .select("title cost date vehicleId")
+      .sort({ date: -1 })
+      .limit(limit)
+      .lean(),
   ]);
 
   const recentFuel = fuelExpenses.map((f) => ({
     id: f._id,
     type: "fuel" as const,
     title: `Fuel Refill - ${f.quantity} L`,
-    cost: f.totalCost,
+    cost: Number(_.get(f, "totalCost", 0)),
     date: f.date,
     vehicleId: f.vehicleId,
   }));
@@ -88,14 +134,14 @@ export const getDashboardRecentActivity = async (
     id: m._id,
     type: "maintenance" as const,
     title: m.title,
-    cost: m.cost ?? (m as unknown as { totalCost: number }).totalCost ?? 0,
+    cost: Number(_.get(m, "cost", 0)),
     date: m.date,
     vehicleId: m.vehicleId,
   }));
 
   return [...recentFuel, ...recentMaintenance]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+    .slice(0, limit);
 };
 
 export const getDashboardUpcomingReminders = async (userId: string, vehicleId: string) => {
@@ -106,8 +152,8 @@ export const getDashboardUpcomingReminders = async (userId: string, vehicleId: s
     vehicleRepository.findById(vehicleId),
   ]);
 
-  const fullTankDistance = userPreferences?.fullTankDistance ?? DEFAULT_FULL_TANK_DISTANCE;
-  const reserveDistance = userPreferences?.reserveDistance ?? DEFAULT_RESERVE_DISTANCE;
+  const fullTankDistance = Number(_.get(userPreferences, "fullTankDistance", DEFAULT_FULL_TANK_DISTANCE));
+  const reserveDistance = Number(_.get(userPreferences, "reserveDistance", DEFAULT_RESERVE_DISTANCE));
 
   let fuelReminder = null;
   if (vehicle && latestFuelRefill && latestFuelRefill.isFullTank && !latestFuelRefill.isLocked) {
@@ -127,12 +173,11 @@ export const getDashboardUpcomingReminders = async (userId: string, vehicleId: s
 
 export const getDashboardMonthlyComparison = async (
   userId: string,
-  vehicleId: string
-): Promise<MonthlyComparisonItem[]> => {
-  const now = new Date();
-  const count = 6;
-
-  const match: Record<string, unknown> = {
+  vehicleId: string,
+  page = 1,
+  limit = 6
+): Promise<DashboardMonthlyComparisonResult> => {
+  const match = {
     userId: new mongoose.Types.ObjectId(userId),
     vehicleId: new mongoose.Types.ObjectId(vehicleId),
     isDeleted: false,
@@ -147,9 +192,10 @@ export const getDashboardMonthlyComparison = async (
             year: { $year: "$date" },
             month: { $month: "$date" },
           },
-          totalFuel: { $sum: "$totalCost" },
+          totalFuel: { $sum: { $ifNull: ["$totalCost", 0] } },
         },
       },
+      { $sort: { "_id.year": 1, "_id.month": 1 } },
     ]),
     MaintenanceExpense.aggregate([
       { $match: match },
@@ -159,11 +205,29 @@ export const getDashboardMonthlyComparison = async (
             year: { $year: "$date" },
             month: { $month: "$date" },
           },
-          totalMaintenance: { $sum: "$cost" },
+          totalMaintenance: { $sum: { $ifNull: ["$cost", 0] } },
         },
       },
+      { $sort: { "_id.year": 1, "_id.month": 1 } },
     ]),
   ]);
+
+  if (_.isEmpty(fuelMonthly) && _.isEmpty(maintenanceMonthly)) {
+    return {
+      months: [],
+      avgMonthlyCost: { all: 0, fuel: 0, maintenance: 0 },
+      maxSpend: { all: 1, fuel: 1, maintenance: 1 },
+      pagination: {
+        page: 1,
+        limit,
+        totalMonths: 0,
+        totalPages: 1,
+        hasPrev: false,
+        hasNext: false,
+        rangeLabel: "",
+      },
+    };
+  }
 
   const monthMap = new Map<string, { year: number; month: number; fuel: number; maintenance: number }>();
 
@@ -172,7 +236,7 @@ export const getDashboardMonthlyComparison = async (
     monthMap.set(key, {
       year: f._id.year,
       month: f._id.month,
-      fuel: Number(f.totalFuel.toFixed(2)),
+      fuel: _.round(f.totalFuel, 2),
       maintenance: 0,
     });
   });
@@ -185,51 +249,90 @@ export const getDashboardMonthlyComparison = async (
       fuel: 0,
       maintenance: 0,
     };
-    existing.maintenance = Number(m.totalMaintenance.toFixed(2));
+    existing.maintenance = _.round(m.totalMaintenance, 2);
     monthMap.set(key, existing);
   });
 
-  if (monthMap.size === 0) {
-    return [];
-  }
-
   const sortedKeys = Array.from(monthMap.keys()).sort();
-  const earliestKey = sortedKeys[0];
-  const [earliestYear, earliestMonth] = earliestKey.split("-").map(Number);
+  const [earliestYear, earliestMonth] = sortedKeys[0].split("-").map(Number);
 
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth() + 1;
+  const currentKey = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
 
-  const totalMonthsDiff = (currentYear - earliestYear) * 12 + (currentMonth - earliestMonth) + 1;
-  const numMonthsToShow = Math.min(totalMonthsDiff, count);
+  const totalMonths = Math.max(1, (currentYear - earliestYear) * 12 + (currentMonth - earliestMonth) + 1);
+  const totalPages = Math.ceil(totalMonths / limit);
+  const safePage = Math.min(page, totalPages);
+
+  // Exclude the ongoing current month from avg monthly cost (consistent with Fuel & Maintenance)
+  const completedRows = _.reject(Array.from(monthMap.entries()), ([key]) => key === currentKey).map(
+    ([, row]) => row
+  );
+  const completedMonths = Math.max(0, totalMonths - 1);
+  const completedFuelTotal = _.sumBy(completedRows, "fuel");
+  const completedMaintTotal = _.sumBy(completedRows, "maintenance");
+
+  const avgMonthlyCost = {
+    all: completedMonths > 0 ? Math.round((completedFuelTotal + completedMaintTotal) / completedMonths) : 0,
+    fuel: completedMonths > 0 ? Math.round(completedFuelTotal / completedMonths) : 0,
+    maintenance: completedMonths > 0 ? Math.round(completedMaintTotal / completedMonths) : 0,
+  };
 
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const result: MonthlyComparisonItem[] = [];
+  const endOffset = (safePage - 1) * limit;
+  const startOffset = Math.min(totalMonths - 1, endOffset + limit - 1);
 
-  for (let i = numMonthsToShow - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const year = d.getFullYear();
-    const monthNum = d.getMonth() + 1;
+  const months: MonthlyComparisonItem[] = [];
+  for (let i = startOffset; i >= endOffset; i--) {
+    const d = new Date(Date.UTC(currentYear, currentMonth - 1 - i, 1));
+    const year = d.getUTCFullYear();
+    const monthNum = d.getUTCMonth() + 1;
     const key = `${year}-${String(monthNum).padStart(2, "0")}`;
-    const monthName = monthNames[d.getMonth()];
-    const label = `${monthName} '${year.toString().slice(-2)}`;
+    const monthName = monthNames[d.getUTCMonth()];
+    const label = `${monthName} '${String(year).slice(-2)}`;
 
-    const dataItem = monthMap.get(key) || { fuel: 0, maintenance: 0 };
-    const fuel = dataItem.fuel || 0;
-    const maintenance = dataItem.maintenance || 0;
+    const entry = monthMap.get(key);
+    const fuel = _.get(entry, "fuel", 0);
+    const maintenance = _.get(entry, "maintenance", 0);
 
-    result.push({
+    months.push({
+      key,
       year,
       month: monthNum,
       monthName,
       label,
       fuel,
       maintenance,
-      total: Number((fuel + maintenance).toFixed(2)),
+      total: _.round(fuel + maintenance, 2),
     });
   }
 
-  return result;
+  const maxSpend = {
+    all: _.get(_.maxBy(months, "total"), "total", 0) || 1,
+    fuel: _.get(_.maxBy(months, "fuel"), "fuel", 0) || 1,
+    maintenance: _.get(_.maxBy(months, "maintenance"), "maintenance", 0) || 1,
+  };
+
+  const rangeLabel =
+    months.length > 1
+      ? `${months[0].label} – ${months[months.length - 1].label}`
+      : _.get(months, "[0].label", "");
+
+  return {
+    months,
+    avgMonthlyCost,
+    maxSpend,
+    pagination: {
+      page: safePage,
+      limit,
+      totalMonths,
+      totalPages,
+      hasPrev: safePage < totalPages,
+      hasNext: safePage > 1,
+      rangeLabel,
+    },
+  };
 };
 
 export const DashboardService = {

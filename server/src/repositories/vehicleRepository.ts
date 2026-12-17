@@ -12,6 +12,10 @@ export const vehicleRepository = {
     return await baseRepo.find({ userId });
   },
 
+  countByUserId: async (userId: string): Promise<number> => {
+    return await Vehicle.countDocuments({ userId, isDeleted: false });
+  },
+
   updateOdometer: async (vehicleId: string, newOdometer: number): Promise<void> => {
     await Vehicle.updateOne(
       { _id: vehicleId, currentOdometer: { $lt: newOdometer } },

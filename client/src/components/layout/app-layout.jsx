@@ -11,6 +11,10 @@ import {
   DASHBOARD_RECENT_ACTIVITY_KEY,
   DASHBOARD_REMINDERS_KEY,
   DASHBOARD_MONTHLY_KEY,
+  fetchDashboardStats,
+  fetchDashboardRecentActivity,
+  fetchDashboardUpcomingReminders,
+  fetchDashboardMonthlyComparison,
 } from "@/hooks/use-dashboard-query";
 import { DEFAULT_VEHICLE_QUERY_KEY } from "@/hooks/use-vehicles-query";
 import { Sidebar } from "./sidebar";
@@ -56,38 +60,22 @@ async function prefetchDashboardQueries(queryClient) {
     await Promise.allSettled([
       queryClient.prefetchQuery({
         queryKey: [...DASHBOARD_STATS_KEY, vehicleId],
-        queryFn: async () => {
-          const res = await apiClient.get(`/dashboard/stats?vehicleId=${vehicleId}`);
-          if (!res.success) throw new Error(res.error || "Failed to fetch dashboard stats");
-          return res.data?.data;
-        },
+        queryFn: () => fetchDashboardStats(vehicleId),
         staleTime: 5 * 60 * 1000,
       }),
       queryClient.prefetchQuery({
-        queryKey: [...DASHBOARD_MONTHLY_KEY, vehicleId],
-        queryFn: async () => {
-          const res = await apiClient.get(`/dashboard/monthly-comparison?vehicleId=${vehicleId}`);
-          if (!res.success) throw new Error(res.error || "Failed to fetch monthly comparison");
-          return res.data?.data || [];
-        },
+        queryKey: [...DASHBOARD_MONTHLY_KEY, { vehicleId, page: 1, limit: 6 }],
+        queryFn: () => fetchDashboardMonthlyComparison({ vehicleId, page: 1, limit: 6 }),
         staleTime: 5 * 60 * 1000,
       }),
       queryClient.prefetchQuery({
         queryKey: [...DASHBOARD_RECENT_ACTIVITY_KEY, vehicleId],
-        queryFn: async () => {
-          const res = await apiClient.get(`/dashboard/recent-activity?vehicleId=${vehicleId}`);
-          if (!res.success) throw new Error(res.error || "Failed to fetch recent activity");
-          return res.data?.data || [];
-        },
+        queryFn: () => fetchDashboardRecentActivity(vehicleId),
         staleTime: 5 * 60 * 1000,
       }),
       queryClient.prefetchQuery({
         queryKey: [...DASHBOARD_REMINDERS_KEY, vehicleId],
-        queryFn: async () => {
-          const res = await apiClient.get(`/dashboard/upcoming-reminders?vehicleId=${vehicleId}`);
-          if (!res.success) throw new Error(res.error || "Failed to fetch upcoming reminders");
-          return res.data?.data || [];
-        },
+        queryFn: () => fetchDashboardUpcomingReminders(vehicleId),
         staleTime: 5 * 60 * 1000,
       }),
     ]);
