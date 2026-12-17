@@ -40,7 +40,7 @@ function formatReminderRange(rem, unit) {
   return `${formatNumber(rem.targetOdometer)} ${unit}`;
 }
 
-// 1:1 mirror of FuelGaugeBitmapRenderer.render(data) (580x340 Canvas)
+// 1:1 mirror of FuelGaugeBitmapRenderer.render(data) (520x340 Canvas)
 function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }) {
   const canvasRef = useRef(null);
 
@@ -50,13 +50,13 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const width = 580;
+    const width = 520;
     const height = 340;
     ctx.clearRect(0, 0, width, height);
 
     const cx = width / 2;
     const cy = 200;
-    const radius = 152;
+    const radius = 144;
     const tierStyle = get(TIER_COLOR_MAP, data.fuelTier, TIER_COLOR_MAP.good);
 
     // 1. Subtle Outer Bezel Ring
@@ -176,20 +176,20 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     // 7. Center Digital Percentage, Remaining & Vehicle Name
     ctx.font = "bold 52px sans-serif";
     ctx.fillStyle = tierStyle.main;
-    ctx.fillText(`${data.fuelPercent}%`, cx, cy + 56);
+    ctx.fillText(`${data.fuelPercent}%`, cx, cy + 54);
 
     ctx.font = "22px sans-serif";
     ctx.fillStyle = "#94A3B8";
-    ctx.fillText(`${formatNumber(data.kmRemaining)} ${data.unit} remaining`, cx, cy + 88);
+    ctx.fillText(`${formatNumber(data.kmRemaining)} ${data.unit} remaining`, cx, cy + 84);
 
     if (data.vehicleName) {
       ctx.font = "bold 21px sans-serif";
       ctx.fillStyle = "#CBD5E1";
-      ctx.fillText(data.vehicleName, cx, cy + 122);
+      ctx.fillText(data.vehicleName, cx, cy + 116);
     }
   }, [data]);
 
-  return <canvas ref={canvasRef} width={580} height={340} className={className} />;
+  return <canvas ref={canvasRef} width={520} height={340} className={className} />;
 }
 
 // 1:1 mirror of FuelGaugeBitmapRenderer.renderLedBar(data) (640x28 Canvas)

@@ -361,7 +361,7 @@ export function LiveFuelGauge({
           {/* Modern Semi-Circular Instrument Cluster Gauge */}
           <div
             ref={gaugeRef}
-            className={`lg:col-span-5 h-full relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b ${statusConfig.ambientClass} px-4 py-5 sm:p-5 shadow-inner transition-colors duration-500`}
+            className={`lg:col-span-5 h-full relative flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-gradient-to-b bg-origin-border ${statusConfig.ambientClass} px-4 py-5 sm:p-5 transition-colors duration-500`}
           >
             <div className="relative w-full max-w-[260px]">
               <svg viewBox="0 0 220 132" className="w-full h-auto overflow-visible" aria-label={`Fuel gauge at ${fuelPercent}%`}>

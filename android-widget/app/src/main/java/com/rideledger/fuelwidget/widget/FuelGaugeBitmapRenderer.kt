@@ -33,23 +33,16 @@ object FuelGaugeBitmapRenderer {
         else -> Color.argb(22, 20, 184, 166)
     }
 
-    fun render(data: FuelGaugeData): Bitmap {
-        val width = 580
-        val height = 340
+    fun renderAmbientGlow(fuelTier: String): Bitmap {
+        val width = 4
+        val height = 190
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-
-        val cx = width / 2f
-        val cy = 200f
-        val radius = 152f
-        val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-
-        // 0. Subtle Top-to-Bottom Tier-Matched Ambient Background Glow (matching web Digital Meter)
         val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
                 intArrayOf(
-                    tierAmbientColor(data.fuelTier),
+                    tierAmbientColor(fuelTier),
                     Color.argb(12, 30, 41, 59),
                     Color.TRANSPARENT
                 ),
@@ -58,6 +51,19 @@ object FuelGaugeBitmapRenderer {
             )
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ambientPaint)
+        return bitmap
+    }
+
+    fun render(data: FuelGaugeData): Bitmap {
+        val width = 520
+        val height = 340
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val cx = width / 2f
+        val cy = 200f
+        val radius = 144f
+        val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
 
         // 1. Subtle Outer Bezel Ring
         val outerRadius = radius + 22f
@@ -212,14 +218,14 @@ object FuelGaugeBitmapRenderer {
             textSize = 52f
             color = tierColor(data.fuelTier)
         }
-        canvas.drawText("${data.fuelPercent}%", cx, cy + 56f, pctPaint)
+        canvas.drawText("${data.fuelPercent}%", cx, cy + 54f, pctPaint)
 
         val remPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = 22f
             color = Color.parseColor("#94A3B8")
         }
-        canvas.drawText("${formatNumber(data.kmRemaining)} ${data.unit} remaining", cx, cy + 88f, remPaint)
+        canvas.drawText("${formatNumber(data.kmRemaining)} ${data.unit} remaining", cx, cy + 84f, remPaint)
 
         if (data.vehicleName.isNotBlank()) {
             val vehiclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -228,7 +234,7 @@ object FuelGaugeBitmapRenderer {
                 textSize = 21f
                 color = Color.parseColor("#CBD5E1")
             }
-            canvas.drawText(data.vehicleName, cx, cy + 122f, vehiclePaint)
+            canvas.drawText(data.vehicleName, cx, cy + 116f, vehiclePaint)
         }
 
         return bitmap

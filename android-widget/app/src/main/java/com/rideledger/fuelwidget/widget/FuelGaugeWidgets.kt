@@ -271,6 +271,7 @@ class FullScreenFuelWidget : GlanceAppWidget() {
             }
 
             val accent = tierColor(data.fuelTier)
+            val ambientGlowBitmap = FuelGaugeBitmapRenderer.renderAmbientGlow(data.fuelTier)
             val gaugeBitmap = FuelGaugeBitmapRenderer.render(data)
             val ledBarBitmap = FuelGaugeBitmapRenderer.renderLedBar(data)
 
@@ -359,6 +360,12 @@ class FullScreenFuelWidget : GlanceAppWidget() {
                             .cornerRadius(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
+                        Image(
+                            provider = ImageProvider(ambientGlowBitmap),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = GlanceModifier.fillMaxSize(),
+                        )
                         Image(
                             provider = ImageProvider(gaugeBitmap),
                             contentDescription = "Fuel gauge at ${data.fuelPercent}%",
