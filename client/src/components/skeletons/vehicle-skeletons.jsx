@@ -3,6 +3,11 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { KpiCardsSkeleton } from "./common-skeletons";
+
+export function VehicleStatCardsSkeleton({ count = 3 }) {
+  return <KpiCardsSkeleton count={count} className="grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4" />;
+}
 
 export function VehicleCardSkeleton({ className }) {
   return (

@@ -114,7 +114,7 @@ export default function VehiclesPage() {
       <VehicleHeader onAddVehicle={handleOpenAddModal} />
 
       {/* Summary KPI Cards */}
-      <VehicleStatCards vehicles={vehicles} />
+      <VehicleStatCards vehicles={vehicles} isLoading={isLoading} />
 
       {/* Filter and Search Bar */}
       <VehicleFilters

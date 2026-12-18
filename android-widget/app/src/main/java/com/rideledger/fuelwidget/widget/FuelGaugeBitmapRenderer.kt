@@ -26,11 +26,11 @@ object FuelGaugeBitmapRenderer {
     }
 
     private fun tierAmbientColor(fuelTier: String): Int = when (fuelTier) {
-        "empty", "no_refill" -> Color.argb(26, 239, 68, 68)
-        "reserve" -> Color.argb(26, 245, 158, 11)
-        "moderate" -> Color.argb(22, 14, 165, 233)
-        "full" -> Color.argb(22, 16, 185, 129)
-        else -> Color.argb(22, 20, 184, 166)
+        "empty", "no_refill" -> Color.argb(46, 239, 68, 68)
+        "reserve" -> Color.argb(46, 245, 158, 11)
+        "moderate" -> Color.argb(40, 14, 165, 233)
+        "full" -> Color.argb(40, 16, 185, 129)
+        else -> Color.argb(40, 20, 184, 166)
     }
 
     fun renderAmbientGlow(fuelTier: String): Bitmap {
@@ -43,10 +43,10 @@ object FuelGaugeBitmapRenderer {
                 0f, 0f, 0f, height.toFloat(),
                 intArrayOf(
                     tierAmbientColor(fuelTier),
-                    Color.argb(12, 30, 41, 59),
+                    Color.argb(16, 30, 41, 59),
                     Color.TRANSPARENT
                 ),
-                floatArrayOf(0f, 0.55f, 1f),
+                floatArrayOf(0f, 0.60f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
@@ -136,11 +136,10 @@ object FuelGaugeBitmapRenderer {
                         intArrayOf(
                             Color.parseColor("#EF4444"),
                             Color.parseColor("#F59E0B"),
-                            Color.parseColor("#0EA5E9"),
                             Color.parseColor("#14B8A6"),
                             Color.parseColor("#10B981")
                         ),
-                        floatArrayOf(0f, 0.25f, 0.50f, 0.75f, 1f),
+                        floatArrayOf(0f, 0.25f, 0.55f, 1f),
                         Shader.TileMode.CLAMP
                     )
                 }
@@ -211,21 +210,14 @@ object FuelGaugeBitmapRenderer {
         labelPaint.textSize = 22f
         canvas.drawText("F", cx + radius + 8f, cy + 34f, labelPaint)
 
-        // 7. Center Digital Percentage, Remaining Distance & Vehicle Name
+        // 7. Center Digital Percentage & Vehicle Name
         val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 52f
             color = tierColor(data.fuelTier)
         }
-        canvas.drawText("${data.fuelPercent}%", cx, cy + 54f, pctPaint)
-
-        val remPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = 22f
-            color = Color.parseColor("#94A3B8")
-        }
-        canvas.drawText("${formatNumber(data.kmRemaining)} ${data.unit} remaining", cx, cy + 84f, remPaint)
+        canvas.drawText("${data.fuelPercent}%", cx, 270f, pctPaint)
 
         if (data.vehicleName.isNotBlank()) {
             val vehiclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -234,7 +226,7 @@ object FuelGaugeBitmapRenderer {
                 textSize = 21f
                 color = Color.parseColor("#CBD5E1")
             }
-            canvas.drawText(data.vehicleName, cx, cy + 116f, vehiclePaint)
+            canvas.drawText(data.vehicleName, cx, 310f, vehiclePaint)
         }
 
         return bitmap

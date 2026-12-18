@@ -3,8 +3,12 @@
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Car, Star, Gauge } from "lucide-react";
+import { VehicleStatCardsSkeleton } from "@/components/skeletons";
 
-export function VehicleStatCards({ vehicles = [] }) {
+export function VehicleStatCards({ vehicles = [], isLoading = false }) {
+  if (isLoading) {
+    return <VehicleStatCardsSkeleton count={3} />;
+  }
   const defaultVehicle = vehicles.find((v) => v.isDefault) || vehicles[0];
   const totalOdometer = vehicles.reduce((acc, v) => acc + (v.currentOdometer || 0), 0);
 

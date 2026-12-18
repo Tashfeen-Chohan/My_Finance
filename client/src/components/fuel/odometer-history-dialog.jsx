@@ -29,14 +29,12 @@ function SnapshotSkeletonRows({ count = 4 }) {
   return Array.from({ length: count }, (_, idx) => (
     <div
       key={`skeleton-${idx}`}
-      className="relative flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/70 px-3.5 py-2.5"
+      className="relative grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 sm:gap-x-3 sm:gap-y-0.5 rounded-xl border border-border/60 bg-card/70 px-3.5 py-2.5"
     >
-      <span className="absolute -left-[18px] top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full ring-4 ring-background bg-slate-300 dark:bg-slate-700 animate-pulse" />
-      <div className="space-y-1.5">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-3 w-36" />
-      </div>
-      <Skeleton className="h-6 w-20 rounded-full shrink-0" />
+      <Skeleton className="absolute -left-[18px] top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full ring-4 ring-background" />
+      <Skeleton className="col-start-1 row-start-1 h-5 w-24" />
+      <Skeleton className="col-start-2 row-start-1 justify-self-end sm:row-span-2 shrink-0 h-5 w-16 sm:h-6 sm:w-20 rounded-full" />
+      <Skeleton className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-1 sm:row-start-2 h-4 w-44" />
     </div>
   ));
 }

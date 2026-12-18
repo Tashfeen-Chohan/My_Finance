@@ -369,8 +369,7 @@ export function LiveFuelGauge({
                   <linearGradient id="fuelGaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
                     <stop offset="0%" stopColor="#ef4444" />
                     <stop offset="25%" stopColor="#f59e0b" />
-                    <stop offset="50%" stopColor="#0ea5e9" />
-                    <stop offset="75%" stopColor="#14b8a6" />
+                    <stop offset="55%" stopColor="#14b8a6" />
                     <stop offset="100%" stopColor="#10b981" />
                   </linearGradient>
                 </defs>

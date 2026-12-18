@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { ChevronLeft, ChevronRight, Calendar, RotateCcw, Loader2 } from "lucide-react";
 
@@ -22,6 +23,8 @@ export function MonthlySpendChart({
   isFetching = false,
   onPageChange,
 }) {
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+
   if (isLoading) {
     return skeleton;
   }
@@ -31,11 +34,17 @@ export function MonthlySpendChart({
   }
 
   const { months, avgMonthlyCost, maxSpend, pagination } = data;
-  const effectiveMax = Math.max(maxSpend, avgMonthlyCost);
+  const effectiveMax = Math.max(maxSpend, avgMonthlyCost) || 1;
   const showAvgLine = avgMonthlyCost > 0;
   const avgPercent = showAvgLine
     ? Math.max(10, Math.min(100, (avgMonthlyCost / effectiveMax) * 100))
     : 0;
+  const hoveredItem = hoveredIndex !== null ? months[hoveredIndex] : null;
+
+  const handlePageChange = (nextPage) => {
+    setHoveredIndex(null);
+    onPageChange?.(nextPage);
+  };
 
   return (
     <Card className="overflow-hidden">
@@ -66,7 +75,7 @@ export function MonthlySpendChart({
             {pagination.page > 1 && (
               <button
                 type="button"
-                onClick={() => onPageChange?.(1)}
+                onClick={() => handlePageChange(1)}
                 disabled={isFetching}
                 className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-border bg-background hover:bg-secondary px-2.5 h-8 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-40 shrink-0"
                 title="Jump to latest months"
@@ -79,7 +88,7 @@ export function MonthlySpendChart({
             <div className="flex flex-1 sm:flex-initial items-center justify-between gap-1 rounded-xl bg-secondary p-1 border border-border/60">
               <button
                 type="button"
-                onClick={() => onPageChange?.(pagination.page + 1)}
+                onClick={() => handlePageChange(pagination.page + 1)}
                 disabled={!pagination.hasPrev || isFetching}
                 aria-label="Older months"
                 title="Older months"
@@ -105,7 +114,7 @@ export function MonthlySpendChart({
 
               <button
                 type="button"
-                onClick={() => onPageChange?.(pagination.page - 1)}
+                onClick={() => handlePageChange(pagination.page - 1)}
                 disabled={!pagination.hasNext || isFetching}
                 aria-label="Newer months"
                 title="Newer months"
@@ -119,7 +128,7 @@ export function MonthlySpendChart({
         )}
       </CardHeader>
 
-      <CardContent className={`p-5 transition-opacity duration-200 ${isFetching ? "opacity-65" : "opacity-100"}`}>
+      <CardContent className={`p-4 sm:p-5 space-y-4 transition-opacity duration-200 ${isFetching ? "opacity-65" : "opacity-100"}`}>
         {months.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground p-6">
             {emptyIcon}
@@ -127,10 +136,24 @@ export function MonthlySpendChart({
             <p className="text-xs text-muted-foreground max-w-xs mt-1">{emptyDescription}</p>
           </div>
         ) : (
-          <div>
+          <>
+            {/* Active Readout */}
+            <div className="h-8 flex items-center justify-between sm:justify-end text-xs tabular-nums">
+              {hoveredItem ? (
+                <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-[11px] sm:text-xs leading-4">
+                  <span className="font-semibold text-foreground truncate">{hoveredItem.fullLabel}</span>
+                  <span className={`${accentClassName} font-medium truncate`}>
+                    PKR {hoveredItem.total.toLocaleString()} ({hoveredItem.count})
+                  </span>
+                </div>
+              ) : (
+                <span className="text-muted-foreground text-[11px]">Tap or hover a month to inspect</span>
+              )}
+            </div>
+
             <div className="relative pt-4">
               {/* Y-Axis Horizontal Grid Lines */}
-              <div className="absolute inset-x-0 top-4 bottom-0 flex flex-col justify-between pointer-events-none">
+              <div className="absolute inset-x-0 top-6 bottom-11 flex flex-col justify-between pointer-events-none">
                 {[1, 0.66, 0.33, 0].map((pct, i) => (
                   <div key={i} className="flex items-center w-full gap-1.5 sm:gap-2">
                     <span className="text-[10px] tabular-nums text-muted-foreground shrink-0 w-8 sm:w-9 text-right leading-none">
@@ -141,30 +164,48 @@ export function MonthlySpendChart({
                 ))}
               </div>
 
+              {/* Dotted Average Line */}
+              {showAvgLine && (
+                <div className="absolute inset-x-0 top-6 bottom-11 pl-9 sm:pl-11 pr-0.5 pointer-events-none z-10">
+                  <div
+                    style={{ bottom: `${avgPercent}%` }}
+                    className="absolute inset-x-0 h-0"
+                    aria-label={`Average monthly cost: PKR ${avgMonthlyCost.toLocaleString()}`}
+                  >
+                    <div className="w-full border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
+                    <span className="absolute right-0 bottom-1 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
+                      Avg: PKR {Math.round(avgMonthlyCost).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Bars */}
-              <div className="relative h-52 pl-10 sm:pl-12 pr-1">
-                <div className="relative flex h-full items-end gap-3 sm:gap-6">
-                  {showAvgLine && (
+              <div
+                className="relative grid gap-1.5 sm:gap-4 items-end h-60 sm:h-72 pl-9 sm:pl-11 pr-0.5"
+                style={{
+                  gridTemplateColumns: `repeat(${months.length || 1}, minmax(0, 1fr))`,
+                }}
+              >
+                {months.map((m, index) => {
+                  const heightPercent = m.total > 0 ? Math.max(10, Math.round((m.total / effectiveMax) * 100)) : 4;
+                  const isHovered = hoveredIndex === index;
+
+                  return (
                     <div
-                      style={{ bottom: `${avgPercent}%` }}
-                      className="pointer-events-none absolute inset-x-0 z-10 h-0"
-                      aria-label={`Average monthly cost: PKR ${avgMonthlyCost.toLocaleString()}`}
+                      key={m.key || index}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse") setHoveredIndex(index);
+                      }}
+                      onPointerLeave={(e) => {
+                        if (e.pointerType === "mouse") setHoveredIndex(null);
+                      }}
+                      onClick={() => setHoveredIndex(isHovered ? null : index)}
+                      className={`group relative flex flex-col items-center h-full justify-end rounded-lg transition-colors px-1 sm:px-2 pt-2 cursor-pointer ${
+                        isHovered ? "bg-secondary/60" : "hover:bg-secondary/30"
+                      }`}
                     >
-                      <div className="w-full border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
-                      <span className="absolute right-0 bottom-1 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
-                        Avg: PKR {Math.round(avgMonthlyCost).toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-
-                  {months.map((m) => {
-                    const heightPercent = m.total > 0 ? Math.max(10, Math.round((m.total / effectiveMax) * 100)) : 4;
-                    return (
-                      <div key={m.key} className="group relative flex-1 flex flex-col items-center h-full justify-end">
-                        <div className="absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity bg-popover text-popover-foreground text-xs font-medium tabular-nums px-2.5 py-1 rounded-md shadow-sm pointer-events-none z-20 whitespace-nowrap border border-border">
-                          {m.fullLabel}: PKR {m.total.toLocaleString()} ({m.count})
-                        </div>
-
+                      <div className="flex items-end justify-center w-full flex-1 pb-2">
                         <div
                           style={{ height: `${heightPercent}%` }}
                           className={`w-full rounded-t-lg transition-all duration-300 ${
@@ -172,33 +213,31 @@ export function MonthlySpendChart({
                           }`}
                         />
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="h-9 w-full flex flex-col items-center justify-start pt-0.5 text-center min-w-0">
+                        <span
+                          className={`text-[11px] sm:text-xs font-medium truncate max-w-full leading-tight transition-colors ${
+                            isHovered ? "text-foreground font-semibold" : "text-muted-foreground"
+                          }`}
+                        >
+                          <span className="sm:hidden">{m.label}</span>
+                          <span className="hidden sm:inline">{m.fullLabel}</span>
+                        </span>
+                        <span
+                          className={`text-[10px] sm:text-[11px] font-semibold tabular-nums leading-tight mt-0.5 truncate max-w-full ${
+                            isHovered ? "text-foreground" : "text-foreground/85"
+                          }`}
+                        >
+                          <span className="sm:hidden">{formatAxisCurrency(m.total)}</span>
+                          <span className="hidden sm:inline">{Math.round(m.total).toLocaleString()}</span>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-
-            <div className="flex justify-between gap-2 sm:gap-6 pt-3 pl-10 sm:pl-12 pr-1">
-              {months.map((m) => {
-                const compactVal =
-                  m.total >= 1000
-                    ? `${(m.total / 1000).toFixed(m.total >= 10000 ? 0 : 1)}k`
-                    : Math.round(m.total).toLocaleString();
-                return (
-                  <div key={m.key} className="flex-1 text-center min-w-0">
-                    <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">
-                      <span className="sm:hidden">{m.label}</span>
-                      <span className="hidden sm:inline">{m.fullLabel}</span>
-                    </p>
-                    <p className="text-[10px] sm:text-[11px] font-semibold tabular-nums text-foreground mt-0.5 truncate">
-                      <span className="sm:hidden">{compactVal}</span>
-                      <span className="hidden sm:inline">{Math.round(m.total).toLocaleString()}</span>
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          </>
         )}
       </CardContent>
     </Card>

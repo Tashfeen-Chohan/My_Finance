@@ -14,14 +14,20 @@ import { MonthlyComparisonCard } from "@/components/dashboard/monthly-comparison
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { DashboardRemindersCard } from "@/components/dashboard/dashboard-reminders-card";
 import { LiveFuelGauge } from "@/components/fuel/live-fuel-gauge";
+import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
+import { OdometerHistoryDialog } from "@/components/fuel/odometer-history-dialog";
 import { useFuelGauge } from "@/hooks/use-fuel-query";
-import { useDefaultVehicle } from "@/hooks/use-vehicles-query";
+import { useDefaultVehicle, useUpdateVehicleOdometer } from "@/hooks/use-vehicles-query";
 
 export default function DashboardPage() {
   const { defaultVehicleId, isLoading: isDefaultVehicleLoading } = useDefaultVehicle();
   const [monthlyPagination, setMonthlyPagination] = useState({ vehicleId: null, page: 1 });
+  const [isOdometerDialogOpen, setIsOdometerDialogOpen] = useState(false);
+  const [isHistoryDialogOpen, setIsHistoryDialogOpen] = useState(false);
   const monthlyPage = monthlyPagination.vehicleId === defaultVehicleId ? monthlyPagination.page : 1;
   const setMonthlyPage = (page) => setMonthlyPagination({ vehicleId: defaultVehicleId, page });
+
+  const updateVehicleOdometerMutation = useUpdateVehicleOdometer();
 
   const { data: statsData, isLoading: isStatsLoading } = useDashboardStats(defaultVehicleId);
   const {
@@ -31,6 +37,10 @@ export default function DashboardPage() {
   } = useDashboardMonthlyComparison({ vehicleId: defaultVehicleId, page: monthlyPage, limit: 6 });
   const { data: fuelGauge, isLoading: isGaugeLoading } = useFuelGauge(defaultVehicleId);
   const { data: recentActivity = [], isLoading: isActivityLoading } = useDashboardRecentActivity(defaultVehicleId);
+
+  const handleSaveOdometer = async ({ id, currentOdometer }) => {
+    await updateVehicleOdometerMutation.mutateAsync({ id, currentOdometer });
+  };
 
   const waitingForVehicleId = !defaultVehicleId && isDefaultVehicleLoading;
   const statsLoading = waitingForVehicleId || isStatsLoading;
@@ -53,6 +63,8 @@ export default function DashboardPage() {
       <LiveFuelGauge
         gauge={fuelGauge}
         isLoading={gaugeLoading}
+        onUpdateOdometer={() => setIsOdometerDialogOpen(true)}
+        onOpenOdometerHistory={() => setIsHistoryDialogOpen(true)}
       />
 
       {/* Expense Distribution Charts */}
@@ -71,6 +83,20 @@ export default function DashboardPage() {
         <DashboardRemindersCard fuelGauge={fuelGauge} isLoading={gaugeLoading} />
         <RecentActivityCard activityList={recentActivity} isLoading={activityLoading} />
       </div>
+
+      {/* Odometer Modals */}
+      <UpdateOdometerDialog
+        open={isOdometerDialogOpen}
+        onOpenChange={setIsOdometerDialogOpen}
+        gauge={fuelGauge}
+        onSave={handleSaveOdometer}
+        isLoading={updateVehicleOdometerMutation.isPending}
+      />
+
+      <OdometerHistoryDialog
+        open={isHistoryDialogOpen}
+        onOpenChange={setIsHistoryDialogOpen}
+      />
     </div>
   );
 }

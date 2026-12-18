@@ -10,12 +10,12 @@ import { UpdateOdometerDialog } from "@/components/fuel/update-odometer-dialog";
 import { Droplet, Gauge, Wrench } from "lucide-react";
 
 const TIER_COLOR_MAP = {
-  empty: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.10)" },
-  no_refill: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.10)" },
-  reserve: { main: "#F59E0B", ambient: "rgba(245, 158, 11, 0.10)" },
-  moderate: { main: "#0EA5E9", ambient: "rgba(14, 165, 233, 0.09)" },
-  good: { main: "#14B8A6", ambient: "rgba(20, 184, 166, 0.09)" },
-  full: { main: "#10B981", ambient: "rgba(16, 185, 129, 0.09)" },
+  empty: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.18)" },
+  no_refill: { main: "#EF4444", ambient: "rgba(239, 68, 68, 0.18)" },
+  reserve: { main: "#F59E0B", ambient: "rgba(245, 158, 11, 0.18)" },
+  moderate: { main: "#0EA5E9", ambient: "rgba(14, 165, 233, 0.16)" },
+  good: { main: "#14B8A6", ambient: "rgba(20, 184, 166, 0.16)" },
+  full: { main: "#10B981", ambient: "rgba(16, 185, 129, 0.16)" },
 };
 
 function formatNumber(n) {
@@ -115,8 +115,7 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
         const grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
         grad.addColorStop(0, "#EF4444");
         grad.addColorStop(0.25, "#F59E0B");
-        grad.addColorStop(0.5, "#0EA5E9");
-        grad.addColorStop(0.75, "#14B8A6");
+        grad.addColorStop(0.55, "#14B8A6");
         grad.addColorStop(1, "#10B981");
         ctx.strokeStyle = grad;
       }
@@ -173,19 +172,16 @@ function AndroidGaugeCanvas({ data, className = "w-full h-full object-contain" }
     ctx.fillStyle = "#14B8A6";
     ctx.fillText("F", cx + radius + 8, cy + 34);
 
-    // 7. Center Digital Percentage, Remaining & Vehicle Name
+    // 7. Center Digital Percentage & Vehicle Name
+    ctx.textAlign = "center";
     ctx.font = "bold 52px sans-serif";
     ctx.fillStyle = tierStyle.main;
-    ctx.fillText(`${data.fuelPercent}%`, cx, cy + 54);
-
-    ctx.font = "22px sans-serif";
-    ctx.fillStyle = "#94A3B8";
-    ctx.fillText(`${formatNumber(data.kmRemaining)} ${data.unit} remaining`, cx, cy + 84);
+    ctx.fillText(`${data.fuelPercent}%`, cx, 270);
 
     if (data.vehicleName) {
       ctx.font = "bold 21px sans-serif";
       ctx.fillStyle = "#CBD5E1";
-      ctx.fillText(data.vehicleName, cx, cy + 116);
+      ctx.fillText(data.vehicleName, cx, 310);
     }
   }, [data]);
 
@@ -352,7 +348,7 @@ export default function WidgetPreviewPage() {
             className="w-full h-[190px] rounded-[16px] overflow-hidden flex items-center justify-center"
             style={{
               backgroundColor: "#151922",
-              backgroundImage: `linear-gradient(to bottom, ${get(TIER_COLOR_MAP, `${data.fuelTier}.ambient`, TIER_COLOR_MAP.good.ambient)}, rgba(21, 25, 34, 0) 65%)`,
+              backgroundImage: `linear-gradient(to bottom, ${get(TIER_COLOR_MAP, `${data.fuelTier}.ambient`, TIER_COLOR_MAP.good.ambient)}, rgba(21, 25, 34, 0) 70%)`,
             }}
           >
             <AndroidGaugeCanvas data={data} />
