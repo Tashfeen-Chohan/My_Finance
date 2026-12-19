@@ -9,6 +9,7 @@ import {
   useFuelStats,
   useFuelGauge,
   useFuelMonthly,
+  useFuelTrends,
   useInfiniteFuelLogs,
   useAddFuelExpense,
   useUpdateFuelExpense,
@@ -18,7 +19,7 @@ import { useUpdatePreferences } from "@/hooks/use-preferences-query";
 import { FuelHeader } from "@/components/fuel/fuel-header";
 import { FuelStatCards } from "@/components/fuel/fuel-stat-cards";
 import { LiveFuelGauge } from "@/components/fuel/live-fuel-gauge";
-import { FuelMonthlyChart } from "@/components/fuel/fuel-monthly-chart";
+import { FuelAnalyticsSection } from "@/components/fuel/fuel-analytics-section";
 import { FuelFilters } from "@/components/fuel/fuel-filters";
 import { FuelLogsList } from "@/components/fuel/fuel-logs-list";
 import { FuelDialog } from "@/components/fuel/fuel-dialog";
@@ -37,6 +38,9 @@ export default function FuelPage() {
   const [sortField, setSortField] = useState("date");
   const [sortOrder, setSortOrder] = useState("desc");
   const [monthlyPage, setMonthlyPage] = useState(1);
+  const [activeChart, setActiveChart] = useState("monthly");
+  const [trendsMode, setTrendsMode] = useState("monthly");
+  const [trendsRange, setTrendsRange] = useState("6m");
 
   const debouncedSetSearch = useMemo(
     () => debounce((value) => setDebouncedSearch(value), 300),
@@ -61,6 +65,16 @@ export default function FuelPage() {
     isFetching: isMonthlyFetching,
   } = useFuelMonthly({ vehicleId: defaultVehicleId, page: monthlyPage, limit: 6 });
   const {
+    data: fuelTrends,
+    isLoading: isTrendsLoading,
+    isFetching: isTrendsFetching,
+  } = useFuelTrends({
+    vehicleId: defaultVehicleId,
+    mode: trendsMode,
+    range: trendsRange,
+    enabled: activeChart === "trends",
+  });
+  const {
     data: fuelLogsData,
     isLoading: isLogsLoading,
     isFetching: isLogsFetching,
@@ -82,6 +96,7 @@ export default function FuelPage() {
   const statsLoading = waitingForVehicle || isStatsLoading;
   const gaugeLoading = waitingForVehicle || isGaugeLoading;
   const monthlyLoading = waitingForVehicle || isMonthlyLoading;
+  const trendsLoading = activeChart === "trends" && (waitingForVehicle || isTrendsLoading);
   const logsLoading = waitingForVehicle || isLogsLoading;
 
   const fuelLogs = flatMap(get(fuelLogsData, "pages", []), (page) => get(page, "logs", []));
@@ -197,12 +212,21 @@ export default function FuelPage() {
         onOpenOdometerHistory={() => setIsHistoryDialogOpen(true)}
       />
 
-      {/* Monthly Expenditure Chart */}
-      <FuelMonthlyChart
-        data={fuelMonthly}
-        isLoading={monthlyLoading}
-        isFetching={isMonthlyFetching}
-        onPageChange={setMonthlyPage}
+      {/* Unified Fuel Analytics Section (Bar Chart / Line Trends) */}
+      <FuelAnalyticsSection
+        activeChart={activeChart}
+        onChartChange={setActiveChart}
+        monthlyData={fuelMonthly}
+        monthlyLoading={monthlyLoading}
+        monthlyFetching={isMonthlyFetching}
+        onMonthlyPageChange={setMonthlyPage}
+        trendsData={fuelTrends}
+        trendsMode={trendsMode}
+        trendsRange={trendsRange}
+        onTrendsModeChange={setTrendsMode}
+        onTrendsRangeChange={setTrendsRange}
+        trendsLoading={trendsLoading}
+        trendsFetching={isTrendsFetching}
       />
 
       {/* Filter and Search Bar */}

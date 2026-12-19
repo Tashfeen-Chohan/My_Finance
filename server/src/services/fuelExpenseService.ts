@@ -5,6 +5,8 @@ import {
   FuelMonthlyResult,
   FuelLogsQueryParams,
   FuelLogsResult,
+  FuelTrendQueryParams,
+  FuelTrendsResult,
 } from "../repositories/fuelExpenseRepository";
 import { vehicleRepository } from "../repositories/vehicleRepository";
 import { IFuelExpense } from "../models/FuelExpense";
@@ -222,6 +224,10 @@ export const getFuelLogs = async (params: FuelLogsQueryParams): Promise<FuelLogs
   return await fuelExpenseRepository.findPaginatedFuelLogs(params);
 };
 
+export const getFuelTrends = async (params: FuelTrendQueryParams): Promise<FuelTrendsResult> => {
+  return await fuelExpenseRepository.findFuelTrends(params);
+};
+
 export const FuelExpenseService = {
   createFuelExpense,
   getUserFuelExpenses,
@@ -230,6 +236,7 @@ export const FuelExpenseService = {
   getFuelStats,
   getFuelMonthly,
   getFuelLogs,
+  getFuelTrends,
   updateFuelExpense,
   deleteFuelExpense,
 };

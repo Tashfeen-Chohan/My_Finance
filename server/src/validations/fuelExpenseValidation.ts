@@ -97,3 +97,19 @@ export const fuelLogsQuerySchema = z.object({
     sortOrder: z.enum(["asc", "desc"]).default("desc"),
   }),
 });
+
+export const fuelTrendsQuerySchema = z.object({
+  query: z.object({
+    vehicleId: z
+      .string()
+      .trim()
+      .refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid vehicle ID"),
+    mode: z.enum(["monthly", "refill"]).default("monthly"),
+    range: z
+      .union([
+        z.enum(["3m", "6m", "1y", "all"]),
+        z.string().trim().regex(/^\d{4}$/, "Invalid year range"),
+      ])
+      .default("6m"),
+  }),
+});

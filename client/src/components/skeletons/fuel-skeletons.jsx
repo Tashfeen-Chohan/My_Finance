@@ -229,3 +229,33 @@ export function FuelLogsListSkeleton({ count = 4 }) {
     </div>
   );
 }
+
+export function FuelTrendsChartSkeleton() {
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 space-y-0">
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-48 rounded" />
+          <Skeleton className="h-3.5 w-64 max-w-full rounded" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-9 w-36 rounded-lg" />
+          <Skeleton className="h-9 w-44 rounded-lg" />
+        </div>
+      </CardHeader>
+      <CardContent className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-64 sm:h-80 w-full rounded-xl" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

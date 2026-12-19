@@ -9,6 +9,7 @@ import {
   getFuelStats as getFuelStatsService,
   getFuelMonthly as getFuelMonthlyService,
   getFuelLogs as getFuelLogsService,
+  getFuelTrends as getFuelTrendsService,
   updateFuelExpense as updateFuelExpenseService,
   deleteFuelExpense as deleteFuelExpenseService,
 } from "../services/fuelExpenseService";
@@ -61,6 +62,18 @@ export const getFuelLogs = async (req: AuthRequest, res: Response): Promise<void
     month: _.get(req, "query.month") as string | undefined,
     sortBy: String(_.get(req, "query.sortBy")),
     sortOrder: _.get(req, "query.sortOrder") as "asc" | "desc",
+  });
+
+  res.json({ success: true, data });
+};
+
+export const getFuelTrends = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) throw UnauthorizedError();
+  const data = await getFuelTrendsService({
+    userId: req.user.id,
+    vehicleId: String(_.get(req, "query.vehicleId")),
+    mode: _.get(req, "query.mode") as "monthly" | "refill",
+    range: String(_.get(req, "query.range")),
   });
 
   res.json({ success: true, data });

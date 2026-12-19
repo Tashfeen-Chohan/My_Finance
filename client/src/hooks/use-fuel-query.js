@@ -10,6 +10,7 @@ export const FUEL_QUERY_KEY = ["fuel-expenses"];
 export const FUEL_STATS_QUERY_KEY = ["fuel-stats"];
 export const FUEL_GAUGE_QUERY_KEY = ["fuel-gauge"];
 export const FUEL_MONTHLY_QUERY_KEY = ["fuel-monthly"];
+export const FUEL_TRENDS_QUERY_KEY = ["fuel-trends"];
 export const FUEL_LOGS_QUERY_KEY = ["fuel-logs"];
 
 export function useFuelStats(vehicleId) {
@@ -60,6 +61,32 @@ export function useFuelMonthly({ vehicleId, page = 1, limit = 6 }) {
       return get(res, "data.data");
     },
     enabled: Boolean(vehicleId),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useFuelTrends({
+  vehicleId,
+  mode = "monthly",
+  range = "6m",
+  enabled = true,
+}) {
+  return useQuery({
+    queryKey: [...FUEL_TRENDS_QUERY_KEY, { vehicleId, mode, range }],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        vehicleId,
+        mode,
+        range,
+      });
+      const res = await apiClient.get(`/fuel-expenses/trends?${params.toString()}`);
+      if (!res.success) {
+        throw new Error(res.error || "Failed to fetch fuel trends");
+      }
+      return get(res, "data.data");
+    },
+    enabled: Boolean(vehicleId) && enabled,
     placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000,
   });
@@ -150,6 +177,7 @@ export function useAddFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_MONTHLY_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_TRENDS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
@@ -189,6 +217,7 @@ export function useUpdateFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_MONTHLY_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_TRENDS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
@@ -215,6 +244,7 @@ export function useDeleteFuelExpense() {
       queryClient.invalidateQueries({ queryKey: FUEL_STATS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_GAUGE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_MONTHLY_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: FUEL_TRENDS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: FUEL_LOGS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ODOMETER_LOGS_QUERY_KEY });
