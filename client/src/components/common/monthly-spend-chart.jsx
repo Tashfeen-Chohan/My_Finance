@@ -37,7 +37,7 @@ export function MonthlySpendChart({
   const effectiveMax = Math.max(maxSpend, avgMonthlyCost) || 1;
   const showAvgLine = avgMonthlyCost > 0;
   const avgPercent = showAvgLine
-    ? Math.max(10, Math.min(100, (avgMonthlyCost / effectiveMax) * 100))
+    ? Math.max(0, Math.min(100, (avgMonthlyCost / effectiveMax) * 100))
     : 0;
   const hoveredItem = hoveredIndex !== null ? months[hoveredIndex] : null;
 
@@ -153,27 +153,31 @@ export function MonthlySpendChart({
 
             <div className="relative pt-4">
               {/* Y-Axis Horizontal Grid Lines */}
-              <div className="absolute inset-x-0 top-6 bottom-11 flex flex-col justify-between pointer-events-none">
-                {[1, 0.66, 0.33, 0].map((pct, i) => (
-                  <div key={i} className="flex items-center w-full gap-1.5 sm:gap-2">
+              <div className="absolute inset-x-0 top-6 bottom-11 pointer-events-none">
+                {[1, 2 / 3, 1 / 3, 0].map((pct, i) => (
+                  <div
+                    key={i}
+                    style={{ bottom: `${pct * 100}%` }}
+                    className="absolute inset-x-0 h-0 flex items-center gap-1.5 sm:gap-2"
+                  >
                     <span className="text-[10px] tabular-nums text-muted-foreground shrink-0 w-8 sm:w-9 text-right leading-none">
                       {formatAxisCurrency(effectiveMax * pct)}
                     </span>
-                    <div className="w-full border-b border-border/60" />
+                    <div className="w-full border-t border-border/60" />
                   </div>
                 ))}
               </div>
 
               {/* Dotted Average Line */}
               {showAvgLine && (
-                <div className="absolute inset-x-0 top-6 bottom-11 pl-9 sm:pl-11 pr-0.5 pointer-events-none z-10">
+                <div className="absolute left-9 sm:left-11 right-0.5 top-6 bottom-11 pointer-events-none z-10">
                   <div
                     style={{ bottom: `${avgPercent}%` }}
                     className="absolute inset-x-0 h-0"
                     aria-label={`Average monthly cost: PKR ${avgMonthlyCost.toLocaleString()}`}
                   >
-                    <div className="w-full border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
-                    <span className="absolute right-0 bottom-1 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
+                    <div className="w-full -translate-y-1/2 border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
+                    <span className="absolute right-0 bottom-1.5 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
                       Avg: PKR {Math.round(avgMonthlyCost).toLocaleString()}
                     </span>
                   </div>
@@ -188,7 +192,7 @@ export function MonthlySpendChart({
                 }}
               >
                 {months.map((m, index) => {
-                  const heightPercent = m.total > 0 ? Math.max(10, Math.round((m.total / effectiveMax) * 100)) : 4;
+                  const heightPercent = Math.max(0, Math.min(100, (m.total / effectiveMax) * 100));
                   const isHovered = hoveredIndex === index;
 
                   return (
@@ -205,13 +209,15 @@ export function MonthlySpendChart({
                         isHovered ? "bg-secondary/60" : "hover:bg-secondary/30"
                       }`}
                     >
-                      <div className="flex items-end justify-center w-full flex-1 pb-2">
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className={`w-full rounded-t-lg transition-all duration-300 ${
-                            m.total > 0 ? barClassName : "bg-border/60"
-                          }`}
-                        />
+                      <div className="flex items-end justify-center w-full flex-1 min-h-0 pb-2">
+                        {m.total > 0 ? (
+                          <div
+                            style={{ height: `${heightPercent}%`, minHeight: "2px" }}
+                            className={`w-full rounded-t-lg transition-all duration-300 ${barClassName}`}
+                          />
+                        ) : (
+                          <div className="w-full h-0.5 rounded-t-lg bg-border/60" />
+                        )}
                       </div>
 
                       <div className="h-9 w-full flex flex-col items-center justify-start pt-0.5 text-center min-w-0">

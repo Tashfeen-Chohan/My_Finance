@@ -55,7 +55,7 @@ export function MonthlyComparisonCard({
   const effectiveMax = Math.max(maxSpend, avgMonthly) || 1;
   const showAvgLine = avgMonthly > 0;
   const avgPercent = showAvgLine
-    ? Math.max(10, Math.min(100, (avgMonthly / effectiveMax) * 100))
+    ? Math.max(0, Math.min(100, (avgMonthly / effectiveMax) * 100))
     : 0;
 
   const totalMonths = get(pagination, "totalMonths", 0);
@@ -230,27 +230,31 @@ export function MonthlyComparisonCard({
             {/* Clean Chart Area */}
             <div className="relative pt-4">
               {/* Y-Axis Grid Lines */}
-              <div className="absolute inset-x-0 top-6 bottom-11 flex flex-col justify-between pointer-events-none">
-                {[1, 0.66, 0.33, 0].map((pct, i) => (
-                  <div key={i} className="flex items-center w-full gap-1.5 sm:gap-2">
+              <div className="absolute inset-x-0 top-6 bottom-11 pointer-events-none">
+                {[1, 2 / 3, 1 / 3, 0].map((pct, i) => (
+                  <div
+                    key={i}
+                    style={{ bottom: `${pct * 100}%` }}
+                    className="absolute inset-x-0 h-0 flex items-center gap-1.5 sm:gap-2"
+                  >
                     <span className="text-[10px] tabular-nums text-muted-foreground shrink-0 w-8 sm:w-9 text-right leading-none">
                       {formatCurrency(effectiveMax * pct)}
                     </span>
-                    <div className="w-full border-b border-border/60" />
+                    <div className="w-full border-t border-border/60" />
                   </div>
                 ))}
               </div>
 
               {/* Dotted Average Line */}
               {showAvgLine && (
-                <div className="absolute inset-x-0 top-6 bottom-11 pl-9 sm:pl-11 pr-0.5 pointer-events-none z-10">
+                <div className="absolute left-9 sm:left-11 right-0.5 top-6 bottom-11 pointer-events-none z-10">
                   <div
                     style={{ bottom: `${avgPercent}%` }}
                     className="absolute inset-x-0 h-0"
                     aria-label={`Average monthly spend: PKR ${avgMonthly.toLocaleString()}`}
                   >
-                    <div className="w-full border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
-                    <span className="absolute right-0 bottom-1 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
+                    <div className="w-full -translate-y-1/2 border-t-[1.5px] border-dashed border-amber-500/80 dark:border-amber-400/80" />
+                    <span className="absolute right-0 bottom-1.5 rounded-md border border-amber-500/40 bg-card/95 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-amber-600 shadow-xs backdrop-blur-xs dark:border-amber-400/40 dark:text-amber-400">
                       Avg: PKR {Math.round(avgMonthly).toLocaleString()}
                     </span>
                   </div>
@@ -265,8 +269,6 @@ export function MonthlyComparisonCard({
                 }}
               >
                 {months.map((item, index) => {
-                  const fuelHeightPercent = Math.max(0, (item.fuel / effectiveMax) * 100);
-                  const maintHeightPercent = Math.max(0, (item.maintenance / effectiveMax) * 100);
                   const isHovered = hoveredIndex === index;
 
                   const showFuel = activeFilter === "all" || activeFilter === "fuel";
@@ -277,6 +279,19 @@ export function MonthlyComparisonCard({
                       : activeFilter === "maintenance"
                       ? item.maintenance
                       : item.total;
+                  const barHeightPercent = Math.max(0, Math.min(100, (barTotal / effectiveMax) * 100));
+                  const fuelSegmentPercent =
+                    activeFilter === "all" && item.total > 0
+                      ? (item.fuel / item.total) * 100
+                      : activeFilter === "fuel" && item.fuel > 0
+                      ? 100
+                      : 0;
+                  const maintSegmentPercent =
+                    activeFilter === "all" && item.total > 0
+                      ? (item.maintenance / item.total) * 100
+                      : activeFilter === "maintenance" && item.maintenance > 0
+                      ? 100
+                      : 0;
 
                   return (
                     <div
@@ -292,34 +307,36 @@ export function MonthlyComparisonCard({
                         isHovered ? "bg-secondary/60" : "hover:bg-secondary/30"
                       }`}
                     >
-                      <div className="flex items-end justify-center gap-1 sm:gap-1.5 w-full flex-1 pb-2">
-                        {showFuel && (
-                          <div className="relative flex-1 flex flex-col items-center h-full justify-end overflow-hidden">
+                      <div className="flex items-end justify-center w-full flex-1 min-h-0 pb-2">
+                        <div className="relative w-full h-full flex flex-col items-center justify-end overflow-hidden">
+                          {barTotal > 0 ? (
                             <div
                               style={{
-                                height: isAnimated ? `${item.fuel > 0 ? Math.max(4, fuelHeightPercent) : 2}%` : "0%",
+                                height: isAnimated ? `${barHeightPercent}%` : "0%",
+                                minHeight: isAnimated ? "2px" : "0px",
                                 transitionDelay: `${index * 40}ms`,
                               }}
-                              className={`w-full rounded-t-sm transition-all duration-500 ease-out ${
-                                item.fuel > 0 ? "bg-teal-500" : "bg-border"
-                              }`}
-                            />
-                          </div>
-                        )}
-
-                        {showMaint && (
-                          <div className="relative flex-1 flex flex-col items-center h-full justify-end overflow-hidden">
-                            <div
-                              style={{
-                                height: isAnimated ? `${item.maintenance > 0 ? Math.max(4, maintHeightPercent) : 2}%` : "0%",
-                                transitionDelay: `${index * 40 + 20}ms`,
-                              }}
-                              className={`w-full rounded-t-sm transition-all duration-500 ease-out ${
-                                item.maintenance > 0 ? "bg-sky-500/85 dark:bg-sky-400/85" : "bg-border"
-                              }`}
-                            />
-                          </div>
-                        )}
+                              className="w-full flex flex-col justify-end rounded-t-sm overflow-hidden transition-all duration-500 ease-out"
+                            >
+                              {showMaint && maintSegmentPercent > 0 && (
+                                <div
+                                  style={{ height: `${maintSegmentPercent}%` }}
+                                  className={`w-full bg-sky-500/85 dark:bg-sky-400/85 ${
+                                    showFuel && fuelSegmentPercent > 0 ? "border-b border-card/70" : ""
+                                  }`}
+                                />
+                              )}
+                              {showFuel && fuelSegmentPercent > 0 && (
+                                <div
+                                  style={{ height: `${fuelSegmentPercent}%` }}
+                                  className="w-full bg-teal-500"
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <div className="w-full h-0.5 rounded-t-sm bg-border" />
+                          )}
+                        </div>
                       </div>
 
                       <div className="h-9 w-full flex flex-col items-center justify-start pt-0.5 text-center min-w-0">
